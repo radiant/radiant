@@ -61,7 +61,15 @@ class PageServingTest < ActionDispatch::IntegrationTest
     assert response.headers["Cache-Control"].present?
   end
 
-  test "serves hidden pages" do
+  test "does not serve hidden pages on live site" do
+    get "/hidden"
+    assert_response :not_found
+  end
+
+  test "serves draft and hidden pages on dev site" do
+    host! "dev.example.com"
+    get "/draft"
+    assert_response :success
     get "/hidden"
     assert_response :success
   end
