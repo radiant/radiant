@@ -139,6 +139,39 @@ module StandardTags
   end
 
   desc %{
+    Sets the page context to the current page's next sibling, in the same order
+    as @<r:children:each>@: the @defaults.page.child_order@ setting unless @by@
+    is given. Renders nothing if there is no next sibling. Like
+    @<r:children:each>@, it skips virtual pages and, on the live site, pages
+    that are not published; @status@ works as it does there.
+
+    *Usage:*
+
+    <pre><code><r:next [by="position|published_at|title|..."] [status="..."]><r:link /></r:next></code></pre>
+  }
+  tag 'next' do |tag|
+    if sibling = find_sibling(tag, :next)
+      tag.locals.page = sibling
+      tag.expand
+    end
+  end
+
+  desc %{
+    Sets the page context to the current page's previous sibling, in the same
+    order as @<r:children:each>@. Takes the same attributes as @<r:next>@.
+
+    *Usage:*
+
+    <pre><code><r:previous [by="position|published_at|title|..."] [status="..."]><r:link /></r:previous></code></pre>
+  }
+  tag 'previous' do |tag|
+    if sibling = find_sibling(tag, :previous)
+      tag.locals.page = sibling
+      tag.expand
+    end
+  end
+
+  desc %{
     Page attribute tags inside of this tag refer to the current child. This is occasionally
     useful if you are inside of another tag (like &lt;r:find&gt;) and need to refer back to the
     current child.
@@ -1458,6 +1491,34 @@ module StandardTags
     def grandchildren_count(tag)
       tag.locals.parent_ids = tag.locals.page.children.ids
       apply_find_options(Page, aggregate_children(tag)).count
+    end
+
+; /^>>>>>>> dfcc8fa4/d
+    # The sibling just after (or before) the current page in the order
+    # children:each would list them. `by` is checked against the page's
+    # columns by children_find_options before it reaches the query, and
+    # pages that share a value are told apart by id, so none are skipped.
+    def find_sibling(tag, direction)
+      page = tag.locals.page
+      parent = page.parent
+      return unless parent
+
+      options = children_find_options(tag)
+      by = options[:order].split.first
+      value = page[by]
+      return if value.nil?
+
+      table = Page.arel_table
+      column, id = table[by], table[:id]
+      if direction == :next
+        after = column.gt(value).or(column.eq(value).and(id.gt(page.id)))
+        order = [column.asc, id.asc]
+      else
+        after = column.lt(value).or(column.eq(value).and(id.lt(page.id)))
+        order = [column.desc, id.desc]
+      end
+      parent.children.where(options[:conditions]).where(after).reorder(order).first
+>>>>>>> dfcc8fa4 (feat: add r:next and r:previous sibling tags to core)
     end
 
     # Aggregated children come from several parents, so a manual position
