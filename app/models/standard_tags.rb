@@ -786,6 +786,64 @@ module StandardTags
   end
 
   desc %{
+    Renders the contained elements only if the page's date is earlier than
+    the date in the @than@ attribute. @than@ takes any date Ruby can read,
+    such as @2017-08-01@ or @August 1 2017@, or @now@/@today@. Dates are
+    compared as whole days in the site's time zone.
+
+    The @date@ attribute (or @for@, as on @<r:date>@) chooses which of the
+    page's dates to compare: @published_at@, @created_at@ or @updated_at@.
+    By default it is when the page was published, or created if it hasn't
+    been. Set @or_equal="true"@ to include the same day.
+
+    *Usage:*
+
+    <pre><code><r:if_date_earlier than="August 1 2017" [date="published_at"] [or_equal="true"]>...</r:if_date_earlier></code></pre>
+  }
+  tag 'if_date_earlier' do |tag|
+    tag.expand if compare_page_date(tag, :earlier)
+  end
+
+  desc %{
+    Renders the contained elements unless the page's date is earlier than
+    the date in the @than@ attribute. Takes the same attributes as
+    @<r:if_date_earlier>@.
+
+    *Usage:*
+
+    <pre><code><r:unless_date_earlier than="today" [date="published_at"] [or_equal="true"]>...</r:unless_date_earlier></code></pre>
+  }
+  tag 'unless_date_earlier' do |tag|
+    tag.expand unless compare_page_date(tag, :earlier)
+  end
+
+  desc %{
+    Renders the contained elements only if the page's date is later than
+    the date in the @than@ attribute. Takes the same attributes as
+    @<r:if_date_earlier>@.
+
+    *Usage:*
+
+    <pre><code><r:if_date_later than="2017-08-01" [date="published_at"] [or_equal="true"]>...</r:if_date_later></code></pre>
+  }
+  tag 'if_date_later' do |tag|
+    tag.expand if compare_page_date(tag, :later)
+  end
+
+  desc %{
+    Renders the contained elements unless the page's date is later than
+    the date in the @than@ attribute. Takes the same attributes as
+    @<r:if_date_earlier>@.
+
+    *Usage:*
+
+    <pre><code><r:unless_date_later than="today" [date="published_at"] [or_equal="true"]>...</r:unless_date_later></code></pre>
+  }
+  tag 'unless_date_later' do |tag|
+    tag.expand unless compare_page_date(tag, :later)
+  end
+
+  desc %{
     Renders a link to the page. When used as a single tag it uses the page's title
     for the link name. When used as a double tag the part in between both tags will
     be used as the link text. The link tag passes all attributes over to the HTML
@@ -1277,6 +1335,45 @@ module StandardTags
       else
         File.expand_path(File.join(base_path, new_path))
       end
+    end
+
+    # Compares the page's date with the `than' attribute, as whole days in
+    # the site's time zone. False when the page has no such date.
+    def compare_page_date(tag, direction)
+      required_attr(tag, 'than')
+      than = parse_than_date(tag)
+      date = page_date_for(tag)
+      return false if date.nil?
+
+      or_equal = tag.attr['or_equal'].to_s.downcase == 'true'
+      if direction == :earlier
+        or_equal ? date <= than : date < than
+      else
+        or_equal ? date >= than : date > than
+      end
+    end
+
+    def parse_than_date(tag)
+      value = tag.attr['than'].to_s.strip
+      return Time.zone.today if %w[now today].include?(value.downcase)
+      parsed = (Time.zone.parse(value) rescue nil)
+      raise TagError.new("`than' attribute of `#{tag.name}' tag must be a date, such as \"2017-08-01\", or \"today\"") if parsed.nil?
+      parsed.to_date
+    end
+
+    # The page date named by `date' (or `for'), or else published_at,
+    # falling back to created_at, as a date in the site's time zone.
+    def page_date_for(tag)
+      page = tag.locals.page
+      name = tag.attr['date'] || tag.attr['for']
+      value = if name
+        raise TagError.new("`date' attribute of `#{tag.name}' tag must be one of #{Page.date_column_names.join(', ')}") unless Page.date_column_names.include?(name)
+        page[name]
+      else
+        page.published_at || page.created_at
+      end
+      return nil if value.nil?
+      value.respond_to?(:in_time_zone) ? value.in_time_zone.to_date : value.to_date
     end
 
     def page_found?(page)
