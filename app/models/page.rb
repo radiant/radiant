@@ -11,6 +11,9 @@ class Page < ActiveRecord::Base
 
   # Associations
   acts_as_tree order: 'virtual DESC, title ASC'
+  # Manual order among siblings. New pages go last; moving a page to
+  # another parent puts it last there unless a position is given.
+  positioned on: :parent
   has_many :parts, -> { order(:id) }, class_name: 'PagePart', dependent: :destroy
   accepts_nested_attributes_for :parts, allow_destroy: true
   has_many :fields, -> { order(:id) }, class_name: 'PageField', dependent: :destroy

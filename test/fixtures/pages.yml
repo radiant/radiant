@@ -4,6 +4,7 @@ home:
   breadcrumb: Home
   status_id: 100
   parent_id:
+  position: 1
   published_at: <%= Time.utc(2006, 1, 1) %>
   created_at: <%= Time.utc(2006, 1, 1) %>
   updated_at: <%= Time.utc(2006, 1, 1) %>
@@ -14,6 +15,7 @@ first:
   breadcrumb: First
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 7
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 another:
@@ -22,6 +24,7 @@ another:
   breadcrumb: Another
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 3
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 radius:
@@ -30,6 +33,7 @@ radius:
   breadcrumb: Radius
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 13
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 parent:
@@ -38,6 +42,7 @@ parent:
   breadcrumb: Parent
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 11
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 child:
@@ -46,6 +51,7 @@ child:
   breadcrumb: Child
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:parent) %>
+  position: 1
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 grandchild:
@@ -54,6 +60,7 @@ grandchild:
   breadcrumb: Grandchild
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:child) %>
+  position: 1
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 great_grandchild:
@@ -62,6 +69,7 @@ great_grandchild:
   breadcrumb: Great Grandchild
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:grandchild) %>
+  position: 1
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 child_2:
@@ -70,6 +78,7 @@ child_2:
   breadcrumb: Child 2
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:parent) %>
+  position: 2
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 child_3:
@@ -78,6 +87,7 @@ child_3:
   breadcrumb: Child 3
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:parent) %>
+  position: 3
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 childless:
@@ -86,6 +96,7 @@ childless:
   breadcrumb: Childless
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 4
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 draft:
@@ -94,6 +105,7 @@ draft:
   breadcrumb: Draft
   status_id: 1
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 6
 
 hidden:
   title: Hidden
@@ -101,6 +113,7 @@ hidden:
   breadcrumb: Hidden
   status_id: 101
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 8
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 dated:
@@ -109,6 +122,7 @@ dated:
   breadcrumb: Dated
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 5
   published_at: <%= Time.utc(2006, 1, 11) %>
   created_at: <%= Time.utc(2006, 1, 10) %>
   updated_at: <%= Time.utc(2006, 1, 12) %>
@@ -119,6 +133,7 @@ virtual:
   breadcrumb: Virtual
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 2
   virtual: true
   published_at: <%= Time.utc(2006, 1, 1) %>
 
@@ -129,6 +144,7 @@ file_not_found:
   class_name: FileNotFoundPage
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 1
   virtual: true
   published_at: <%= Time.utc(2006, 1, 1) %>
 
@@ -138,6 +154,7 @@ news:
   breadcrumb: News
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 9
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 article:
@@ -146,6 +163,7 @@ article:
   breadcrumb: Article
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:news) %>
+  position: 1
   published_at: <%= Time.utc(2000, 12, 1, 8, 41, 7) %>
 
 article_2:
@@ -154,6 +172,7 @@ article_2:
   breadcrumb: Article 2
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:news) %>
+  position: 2
   published_at: <%= Time.utc(2001, 2, 9, 8, 42, 4) %>
 
 party:
@@ -162,6 +181,7 @@ party:
   breadcrumb: Party
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 12
   published_at: <%= Time.utc(2006, 1, 1) %>
 
 page_with_layout:
@@ -170,5 +190,6 @@ page_with_layout:
   breadcrumb: Page With Layout
   status_id: 100
   parent_id: <%= ActiveRecord::FixtureSet.identify(:home) %>
+  position: 10
   layout_id: <%= ActiveRecord::FixtureSet.identify(:main) %>
   published_at: <%= Time.utc(2006, 1, 1) %>

@@ -86,6 +86,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_000000) do
     t.integer "layout_id"
     t.integer "lock_version", default: 0
     t.integer "parent_id"
+    t.integer "position", null: false
     t.datetime "published_at"
     t.string "slug", limit: 100
     t.integer "status_id", default: 1, null: false
@@ -94,6 +95,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_000000) do
     t.integer "updated_by_id"
     t.boolean "virtual", default: false, null: false
     t.index ["class_name"], name: "altered_pages_class_name"
+    t.index ["parent_id", "position"], name: "index_pages_on_parent_id_and_position", unique: true
     t.index ["parent_id"], name: "altered_pages_parent_id"
     t.index ["slug", "parent_id"], name: "altered_pages_child_slug"
     t.index ["virtual", "status_id"], name: "altered_pages_published"
