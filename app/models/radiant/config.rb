@@ -50,6 +50,7 @@ module Radiant
     # defaults.page.status      :: a string representation of the default page status
     # defaults.page.filter      :: the default filter to use on new page parts
     # defaults.page.fields      :: a comma separated list of the default page fields
+    # defaults.page.child_order :: how children are listed when no order is given: position, published_at or title
     # defaults.snippet.filter   :: the default filter to use on new snippets
     # dev.host                  :: the hostname where draft pages are viewable
     # local.timezone            :: the timezone name (`rake -D time` for full list)
@@ -134,7 +135,7 @@ module Radiant
       end
       
       def default_settings
-        @default_settings ||= %w{ defaults.locale defaults.page.filter defaults.page.parts defaults.page.fields defaults.page.status defaults.snippet.filter }
+        @default_settings ||= %w{ defaults.locale defaults.page.filter defaults.page.parts defaults.page.fields defaults.page.status defaults.page.child_order defaults.snippet.filter }
       end
       
       def user_settings

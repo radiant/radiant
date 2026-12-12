@@ -10,10 +10,16 @@ class Page < ActiveRecord::Base
   before_save :update_virtual, :update_status, :set_allowed_children_cache
 
   # Associations
-  acts_as_tree order: 'virtual DESC, title ASC'
+  # Children are kept in their manual order. This also decides which child
+  # gets the first chance to claim a URL in find_by_path.
+  acts_as_tree order: :position
   # Manual order among siblings. New pages go last; moving a page to
   # another parent puts it last there unless a position is given.
   positioned on: :parent
+
+  # The orders a site can choose for listing children, through the
+  # defaults.page.child_order setting.
+  CHILD_ORDERS = %w[position published_at title].freeze
   has_many :parts, -> { order(:id) }, class_name: 'PagePart', dependent: :destroy
   accepts_nested_attributes_for :parts, allow_destroy: true
   has_many :fields, -> { order(:id) }, class_name: 'PageField', dependent: :destroy
@@ -48,6 +54,12 @@ class Page < ActiveRecord::Base
 
   def layout
     super || (parent.layout if parent?)
+  end
+
+  # Children in the order the site lists them (see Page.child_order), for
+  # the admin tree. URL lookup uses children, which is always by position.
+  def listed_children
+    children.reorder(self.class.child_order, :id)
   end
 
   def description
@@ -227,6 +239,14 @@ class Page < ActiveRecord::Base
 
   class << self
 
+    # The column children are listed by when no `by` is given: the
+    # defaults.page.child_order setting, or position if it is unset or
+    # not one of CHILD_ORDERS.
+    def child_order
+      order = Radiant::Config['defaults.page.child_order'].to_s.strip
+      CHILD_ORDERS.include?(order) ? order : 'position'
+    end
+
     def root
       find_by_parent_id(nil)
     end
@@ -274,7 +294,7 @@ class Page < ActiveRecord::Base
           begin
             p.constantize
           rescue NameError, LoadError
-            eval(%Q{class #{p} < Page; acts_as_tree; def self.missing?; true end end}, TOPLEVEL_BINDING)
+            eval(%Q{class #{p} < Page; acts_as_tree order: :position; def self.missing?; true end end}, TOPLEVEL_BINDING)
           end
         end
       end

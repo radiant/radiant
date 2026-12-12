@@ -13,7 +13,7 @@ class Admin::PagesController < Admin::ResourceController
       if params[:page_id].present?
         @level = params[:level].to_i
         @template_name = 'index'
-        self.models = Page.find(params[:page_id]).children.all
+        self.models = Page.find(params[:page_id]).listed_children.to_a
         response.headers['Content-Type'] = 'text/html;charset=utf-8'
         render :action => 'children', :layout => false
       else

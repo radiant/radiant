@@ -47,6 +47,7 @@ en:
     defaults:
       locale: 'default language'
       page:
+        child_order: "child page order"
         fields: "page fields"
         filter: "page filter"
         parts: "page parts"

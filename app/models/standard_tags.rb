@@ -95,7 +95,11 @@ module StandardTags
   desc %{
     Cycles through each of the children. Inside this tag all page attribute tags
     are mapped to the current child page.
-    
+
+    Without @by@, children are listed in the order set by the
+    @defaults.page.child_order@ setting: their manual @position@ unless the
+    site has chosen @published_at@ or @title@.
+
     Supply @paginated="true"@ to paginate the displayed list. will_paginate view helper
     options can also be specified, including @per_page@, @previous_label@, @next_label@,
     @class@, @separator@, @inner_window@ and @outer_window@.
@@ -103,7 +107,7 @@ module StandardTags
     *Usage:*
     
     <pre><code><r:children:each [offset="number"] [limit="number"]
-     [by="published_at|updated_at|created_at|slug|title|keywords|description"]
+     [by="position|published_at|updated_at|created_at|slug|title|keywords|description"]
      [order="asc|desc"] 
      [status="draft|reviewed|published|hidden|all"]
      [paginated="true"]
@@ -1407,7 +1411,7 @@ module StandardTags
       result.flatten.join('')
     end
     
-    def children_find_options(tag)
+    def children_find_options(tag, default_by: Page.child_order)
       attr = tag.attr.symbolize_keys
 
       options = {}
@@ -1422,7 +1426,7 @@ module StandardTags
         end
       end
 
-      by = (attr[:by] || 'published_at').strip
+      by = (attr[:by] || default_by).strip
       order = (attr[:order] || 'asc').strip
       order_string = ''
       if self.attributes.keys.include?(by)
@@ -1456,8 +1460,10 @@ module StandardTags
       apply_find_options(Page, aggregate_children(tag)).count
     end
 
+    # Aggregated children come from several parents, so a manual position
+    # means nothing across them; they keep published_at as their default.
     def aggregate_children(tag)
-      options = children_find_options(tag)
+      options = children_find_options(tag, default_by: 'published_at')
       parent_ids = tag.locals.parent_ids
     
       conditions = options[:conditions]
