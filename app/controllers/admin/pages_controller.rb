@@ -39,36 +39,82 @@ class Admin::PagesController < Admin::ResourceController
     render :text => exception.message unless @performed_render
   end
 
-  # Moves a page among its siblings (#471): position is first, last, up or
-  # down, or before or after names a sibling's id. Only while the tree is
-  # listed by position, since the order can't be seen otherwise. Moving to
-  # another parent isn't done here.
+  # Lists the pages a page could be moved under (#471), the non-drag way to
+  # move it to another parent. The form sends to position.
+  def move
+    @page = Page.find(params[:id])
+    return redirect_to(admin_pages_path) if @page.parent_id.nil?
+    @parents = move_choices(Page.find_by(parent_id: nil), @page)
+  end
+
+  # Moves a page (#471). position is first, last, up or down, or before or
+  # after names a sibling's id; parent_id moves it to another parent, last
+  # there, or before or after one of its children. Placing a page among
+  # siblings needs the tree listed by position, since the order can't be
+  # seen otherwise; moving to another parent doesn't.
   def position
     page = Page.find(params[:id])
-    target = new_position(page)
-    if target.nil?
-      return respond_to_position(:unprocessable_entity, t("text.pages.reorder_failed"))
+    parent = params[:parent_id].present? ? Page.find_by(id: params[:parent_id]) : page.parent
+    error = move_error(page, parent)
+    target = new_position(page, parent) unless error
+    if error || target.nil?
+      return respond_to_position(:unprocessable_entity, error: error || t("text.pages.reorder_failed"))
     end
-    page.update!(position: target) unless target == :unchanged
-    clear_model_cache
-    respond_to_position(:no_content)
+
+    if parent.id == page.parent_id
+      page.update!(position: target) unless target == :unchanged
+      clear_model_cache
+      respond_to_position(:no_content)
+    else
+      page.parent = parent
+      page.position = target unless target == :unchanged
+      page.save!
+      clear_model_cache
+      expand_rows(parent)
+      respond_to_position(:ok, notice: t("text.pages.moved", title: page.title, url: page.url))
+    end
   end
 
   private
-    def respond_to_position(status, error = nil)
+    def respond_to_position(status, error: nil, notice: nil)
+      flash[:notice] = notice if notice
       if request.xhr?
-        error ? render(plain: error, status: status) : head(status)
+        return render(plain: error, status: status) if error
+        notice ? render(plain: notice, status: status) : head(status)
       else
         flash[:error] = error if error
         redirect_to admin_pages_path, status: :see_other
       end
     end
 
-    # The position to give the page, :unchanged if it's already there, or
-    # nil if the request can't be carried out.
-    def new_position(page)
-      return if page.parent_id.nil? || Page.child_order != "position"
-      siblings = Page.where(parent_id: page.parent_id).where.not(id: page.id)
+    # Why the page can't go under parent, or nil if it can.
+    def move_error(page, parent)
+      return t("text.pages.reorder_failed") if parent.nil? || page.parent_id.nil?
+      return if parent.id == page.parent_id
+      if parent == page || parent.ancestors.include?(page)
+        t("text.pages.move_into_itself")
+      elsif !child_allowed?(parent, page)
+        t("text.pages.move_not_allowed", parent: parent.title)
+      elsif parent.children.where(slug: page.slug).where.not(id: page.id).exists?
+        t("text.pages.move_slug_taken", slug: page.slug, parent: parent.title)
+      end
+    end
+
+    # Page types can limit what goes below them, as the Add Child menu does.
+    def child_allowed?(parent, page)
+      allowed = parent.allowed_children_cache.to_s.split(",")
+      allowed.empty? || allowed.include?(page.class_name.presence || "Page")
+    end
+
+    # The position to give the page under parent, :unchanged to leave it
+    # (last under a new parent, or in its place in the order), or nil if the
+    # request can't be carried out.
+    def new_position(page, parent)
+      moving = parent.id != page.parent_id
+      siblings = Page.where(parent_id: parent.id).where.not(id: page.id)
+      placing = params[:before].present? || params[:after].present? || params[:position].present?
+      return(moving || params[:parent_id].present? ? :unchanged : nil) unless placing
+      return if Page.child_order != "position"
       if (id = params[:before].presence || params[:after].presence)
         sibling = siblings.find_by(id: id) or return
         return params[:before].present? ? { before: sibling } : { after: sibling }
@@ -76,12 +122,31 @@ class Admin::PagesController < Admin::ResourceController
       case params[:position]
       when "first", "last" then params[:position].to_sym
       when "up"
+        return if moving
         previous = siblings.where(position: ...page.position).order(:position).last
         previous ? { before: previous } : :unchanged
       when "down"
+        return if moving
         following = siblings.where(position: (page.position + 1)..).order(:position).first
         following ? { after: following } : :unchanged
       end
+    end
+
+    # The pages a page can go under, in tree order with their depth: all but
+    # the page itself and the pages below it.
+    def move_choices(root, page, depth = 0, list = [])
+      return list if root.nil? || root == page
+      list << [root, depth]
+      root.children.each { |child| move_choices(child, page, depth + 1, list) }
+      list
+    end
+
+    # Opens the new parent and the pages above it in the tree, so the moved
+    # page shows where it went. The tree controller keeps the same cookie.
+    def expand_rows(parent)
+      rows = cookies[:expanded_rows].to_s.split(",").filter_map { |id| Integer(id, exception: false) }
+      rows |= [parent, *parent.ancestors].map(&:id)
+      cookies[:expanded_rows] = { value: rows.join(","), path: admin_pages_path.delete_suffix("/pages"), same_site: :lax }
     end
 
     def assign_page_attributes

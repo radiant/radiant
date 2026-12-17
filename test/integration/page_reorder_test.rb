@@ -93,6 +93,7 @@ class PageReorderTest < ActionDispatch::IntegrationTest
     get admin_pages_path
     assert_equal "/admin/pages/ID/position", css_select("table#pages").first["data-reorder-url-value"]
     assert_includes css_select("table#pages").first["data-controller"], "reorder"
+    assert_equal "true", css_select("table#pages").first["data-reorder-ordered-value"]
     assert_nil css_select("tr#page_#{pages(:home).id}").first["draggable"], "the homepage doesn't move"
     assert_empty css_select("tr#page_#{pages(:home).id} button.move")
     rows = %i[child child_2 child_3].map { css_select("tr#page_#{pages(_1).id}").first }
@@ -117,8 +118,9 @@ class PageReorderTest < ActionDispatch::IntegrationTest
     set_child_order "title"
     cookies[:expanded_rows] = @parent.id.to_s
     get admin_pages_path
-    assert_nil css_select("tr#page_#{pages(:child).id}").first["draggable"]
+    assert_equal "false", css_select("table#pages").first["data-reorder-ordered-value"]
     assert_empty css_select("button.move")
+    assert_equal "true", css_select("tr#page_#{pages(:child).id}").first["draggable"], "pages can still be moved to another parent"
   end
 
   test "the admin layout carries the CSRF token" do

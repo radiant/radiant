@@ -5,6 +5,7 @@ Rails.application.routes.draw do
       resources :children, controller: "pages"
       member do
         get :remove
+        get :move
         patch :position
       end
       collection { post :preview }

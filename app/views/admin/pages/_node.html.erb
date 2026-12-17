@@ -1,6 +1,7 @@
+<% movable = movable?(level, simple) %>
 <% reorder = reorderable?(level, simple) %>
 <tr class="page level_<%= level %><%= children_class %><%= virtual_class %>" id="page_<%= page.id %>"
-    data-parent-id="<%= page.parent_id %>"<% if reorder %> draggable="true"<% end %>>
+    data-parent-id="<%= page.parent_id %>"<% if movable %> draggable="true"<% end %>>
   <% render_region :node, :locals => {:page => page, :level => level, :simple => simple} do |node| %>
     <% node.title_column do %>
       <td class="name" style="padding-left: <%= padding_left(level) %>px">
@@ -28,6 +29,7 @@
         <td class="actions">
           <%= page.add_child_option %>
           <%= page.remove_option %>
+          <%= move_link(page) if movable %>
           <%= move_buttons(page, first: local_assigns[:first], last: local_assigns[:last]) if reorder %>
         </td>
       <% end %>

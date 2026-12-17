@@ -55,13 +55,25 @@ module Admin::NodeHelper
     end
   end
 
-  # Whether a row can be moved among its siblings: not the homepage, not in
-  # the remove page's simple tree, and only while children are listed by
-  # position (#471).
+  # Whether a row can be moved to another parent (#471): not the homepage,
+  # and not in the remove page's simple tree.
+  def movable?(level, simple)
+    !simple && level > 0
+  end
+
+  # Whether a row can also be placed among its siblings: only while children
+  # are listed by position.
   def reorderable?(level, simple)
-    return false if simple || level == 0
+    return false unless movable?(level, simple)
     @position_order = (Page.child_order == "position") if @position_order.nil?
     @position_order
+  end
+
+  # The link to the page for moving a page to another parent, which works
+  # without dragging.
+  def move_link(page)
+    link_to t("move"), move_admin_page_path(page), class: "action move_to",
+            "aria-label": "#{t("move")}: #{page.title}"
   end
 
   # Move Up and Move Down buttons, which work without JavaScript; the

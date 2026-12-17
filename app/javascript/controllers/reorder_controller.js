@@ -1,25 +1,32 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Reorders pages among their siblings in the admin page tree (#471), by
-// dragging a row or with its Move Up and Move Down buttons. Works with the
-// tree controller on the same table: rows are <tr class="page level_N"
-// id="page_ID" data-parent-id="PARENT">, and a page's branch is the rows
-// after it with a higher level, which move with it.
+// Moves pages in the admin page tree (#471), by dragging a row or with its
+// Move Up and Move Down buttons. Works with the tree controller on the same
+// table: rows are <tr class="page level_N" id="page_ID"
+// data-parent-id="PARENT">, and a page's branch is the rows after it with a
+// higher level, which move with it.
 //
-// Dragging uses the browser's own drag and drop. A page can be dropped
-// before or after a sibling, never into another parent. The buttons are
-// forms that work without JavaScript; here they're sent in the background
-// so the tree keeps its place. The page moves at once, and goes back if the
-// server refuses.
+// Dragging uses the browser's own drag and drop. Dropped on the middle of
+// another page's row, a page moves under it. While the tree is listed by
+// position (the ordered value), dropping on the top or bottom of a row puts
+// it before or after that page, under that page's parent. A page can't be
+// dropped into its own branch.
+//
+// Moves among siblings, and the buttons, which are forms that work without
+// JavaScript, are sent in the background so the tree keeps its place: the
+// page moves at once, and goes back if the server refuses. A move to
+// another parent reloads the tree, which opens the new parent and shows the
+// page's new address.
 //
 // Usage:
 //   <table data-controller="tree reorder"
 //          data-reorder-url-value="/admin/pages/ID/position"
+//          data-reorder-ordered-value="true"
 //          data-action="dragstart->reorder#start dragover->reorder#over
 //                       drop->reorder#drop dragend->reorder#end
 //                       submit->reorder#submit">
 export default class extends Controller {
-  static values = { url: String }
+  static values = { url: String, ordered: Boolean }
 
   start(event) {
     const row = event.target.closest?.("tr.page[draggable=true]")
@@ -32,24 +39,29 @@ export default class extends Controller {
   }
 
   over(event) {
-    const target = this.dropTarget(event)
+    const drop = this.dropAt(event)
     this.clearMarker()
-    if (!target) return
+    if (!drop) return
     event.preventDefault()
     event.dataTransfer.dropEffect = "move"
-    this.placement = this.placementFor(event, target)
-    this.marked = target
-    target.classList.add(this.placement === "before" ? "drop_before" : "drop_after")
+    this.marked = drop.target
+    drop.target.classList.add(`drop_${drop.placement}`)
   }
 
   drop(event) {
-    const target = this.dropTarget(event)
-    if (!target) return
+    const drop = this.dropAt(event)
+    if (!drop) return
     event.preventDefault()
-    const placement = this.placementFor(event, target)
+    const { target, placement } = drop
     const row = this.dragged
     this.end()
-    this.move(row, target, placement, { [placement]: this.pageId(target) })
+    if (placement === "into") {
+      this.moveTo(row, { parent_id: this.pageId(target) })
+    } else if (target.dataset.parentId !== row.dataset.parentId) {
+      this.moveTo(row, { parent_id: target.dataset.parentId, [placement]: this.pageId(target) })
+    } else {
+      this.move(row, target, placement, { [placement]: this.pageId(target) })
+    }
   }
 
   end() {
@@ -71,6 +83,19 @@ export default class extends Controller {
 
   // private
 
+  // Moves a page under another parent. The server answers with the page's
+  // new address, which the reloaded tree shows.
+  async moveTo(row, params) {
+    this.branchOf(row).forEach(r => r.classList.add("moving"))
+    try {
+      await this.send(row, params)
+      window.location.reload()
+    } catch (error) {
+      this.branchOf(row).forEach(r => r.classList.remove("moving"))
+      window.alert(error.message)
+    }
+  }
+
   async move(row, target, placement, params, refocus) {
     const branch = this.branchOf(row)
     const anchor = branch[branch.length - 1].nextElementSibling
@@ -84,15 +109,7 @@ export default class extends Controller {
     if (refocus) row.querySelector(`form[data-reorder-direction=${refocus}] button:not([disabled])`)?.focus()
 
     try {
-      const body = new FormData()
-      Object.entries(params).forEach(([key, value]) => body.append(key, value))
-      const response = await fetch(this.urlValue.replace("ID", this.pageId(row)), {
-        method: "PATCH",
-        body,
-        credentials: "same-origin",
-        headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRF-Token": this.csrfToken() }
-      })
-      if (!response.ok) throw new Error(await response.text() || response.statusText)
+      await this.send(row, params)
     } catch (error) {
       anchor ? anchor.before(...branch) : parent.append(...branch)
       this.updateButtons(row.dataset.parentId)
@@ -100,22 +117,45 @@ export default class extends Controller {
     }
   }
 
-  // A row the dragged page can be dropped next to: a sibling outside its
-  // own branch.
-  dropTarget(event) {
+  async send(row, params) {
+    const body = new FormData()
+    Object.entries(params).forEach(([key, value]) => body.append(key, value))
+    const response = await fetch(this.urlValue.replace("ID", this.pageId(row)), {
+      method: "PATCH",
+      body,
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRF-Token": this.csrfToken() }
+    })
+    if (!response.ok) throw new Error(await response.text() || response.statusText)
+  }
+
+  // Where the dragged page would go: { target, placement } with placement
+  // before, after or into, or nothing if it can't be dropped here. Not in
+  // its own branch, not into its own parent (it's already there), and not
+  // beside the homepage.
+  dropAt(event) {
     if (!this.dragged) return
     const target = event.target.closest?.("tr.page")
     if (!target || this.branch.includes(target)) return
-    return target.dataset.parentId === this.dragged.dataset.parentId ? target : null
+    const placement = this.placementFor(event, target)
+    if (placement === "into") {
+      return this.pageId(target) === this.dragged.dataset.parentId ? null : { target, placement }
+    }
+    return { target, placement }
   }
 
+  // The top and bottom quarters of a row are before and after it, while the
+  // tree is listed by position and the row isn't the homepage; the rest is
+  // into it.
   placementFor(event, target) {
+    if (!this.orderedValue || this.level(target) === 0) return "into"
     const box = target.getBoundingClientRect()
-    return event.clientY < box.top + box.height / 2 ? "before" : "after"
+    const y = (event.clientY - box.top) / box.height
+    return y < 0.25 ? "before" : y > 0.75 ? "after" : "into"
   }
 
   clearMarker() {
-    this.marked?.classList.remove("drop_before", "drop_after")
+    this.marked?.classList.remove("drop_before", "drop_after", "drop_into")
     this.marked = null
   }
 

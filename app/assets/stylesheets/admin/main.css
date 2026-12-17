@@ -615,7 +615,7 @@ table.index td.name a {
 table.index td.name a:hover { color: #0066cc; text-decoration: underline; }
 table.index td.actions { font-size: 85%; white-space: nowrap; position: relative; }
 
-/* Reordering pages among their siblings (#471) */
+/* Moving and reordering pages (#471) */
 table.index#pages td.actions form.move_up,
 table.index#pages td.actions form.move_down { display: inline; margin: 0; }
 table.index#pages td.actions button.move {
@@ -637,6 +637,8 @@ table.index#pages tr.page[draggable=true] td.name { cursor: grab; }
 table.index#pages tr.page.dragging { opacity: 0.4; }
 table.index#pages tr.page.drop_before td { box-shadow: inset 0 3px 0 #0066cc; }
 table.index#pages tr.page.drop_after td { box-shadow: inset 0 -3px 0 #0066cc; }
+table.index#pages tr.page.drop_into td { box-shadow: inset 0 2px 0 #0066cc, inset 0 -2px 0 #0066cc; background: #e5f5ff; }
+table.index#pages tr.page.moving { opacity: 0.4; cursor: progress; }
 table.index tr:first-child { border-top: 1px solid white; }
 table.index tr:hover td,
 table.index tr.hover td {
