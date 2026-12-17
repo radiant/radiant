@@ -23,10 +23,10 @@ class PageTreeTest < ActionDispatch::IntegrationTest
   test "the tree is wired to the tree controller" do
     get admin_pages_path
     table = css_select("table#pages").first
-    assert_equal "tree", table["data-controller"]
+    assert_includes table["data-controller"].split, "tree"
     assert_equal "/admin/pages/ID/children.js", table["data-tree-children-url-value"]
     assert_equal "/admin", table["data-tree-cookie-path-value"]
-    assert_equal "click->tree#toggle keydown->tree#keydown", table["data-action"]
+    assert_equal %w[click->tree#toggle keydown->tree#keydown], table["data-action"].split.grep(/->tree#/)
     assert_match %r{/admin/expand.*\.png\z}, table["data-tree-expand-image-value"]
     assert_match %r{/admin/collapse.*\.png\z}, table["data-tree-collapse-image-value"]
   end

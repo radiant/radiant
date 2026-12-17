@@ -8,6 +8,7 @@
       <% next if stylesheet == "admin/main" %>
       <%= stylesheet_link_tag stylesheet %>
     <% end %>
+    <%= csrf_meta_tags %>
     <%= javascript_importmap_tags %>
     <%= yield :meta %>
   </head>

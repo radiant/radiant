@@ -110,6 +110,8 @@ en:
   modify: 'Modify'
   more: 'More'
   more_info: 'More Info'
+  move_down: 'Move Down'
+  move_up: 'Move Up'
   name: 'Name'
   new_homepage: 'New Homepage'
   new_layout: 'New Layout'    
@@ -186,6 +188,7 @@ en:
       remove_warning: 'Are you sure you want to <strong class="warning">permanently remove</strong> the following layout?'   
     pages: 
       remove_warning: 'Are you sure you want to <strong class="warning">permanently remove</strong> the following %{pages}?'
+      reorder_failed: "That page can't be moved there."
     users: 
       remove_warning: 'Are you sure you want to <strong class="warning">permanently remove</strong> the following user?'
   this_file_language: "English" 

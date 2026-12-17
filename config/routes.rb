@@ -3,7 +3,10 @@ Rails.application.routes.draw do
   namespace :admin do
     resources :pages do
       resources :children, controller: "pages"
-      member { get :remove }
+      member do
+        get :remove
+        patch :position
+      end
       collection { post :preview }
     end
     resources :layouts do

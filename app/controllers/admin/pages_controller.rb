@@ -39,7 +39,51 @@ class Admin::PagesController < Admin::ResourceController
     render :text => exception.message unless @performed_render
   end
 
+  # Moves a page among its siblings (#471): position is first, last, up or
+  # down, or before or after names a sibling's id. Only while the tree is
+  # listed by position, since the order can't be seen otherwise. Moving to
+  # another parent isn't done here.
+  def position
+    page = Page.find(params[:id])
+    target = new_position(page)
+    if target.nil?
+      return respond_to_position(:unprocessable_entity, t("text.pages.reorder_failed"))
+    end
+    page.update!(position: target) unless target == :unchanged
+    clear_model_cache
+    respond_to_position(:no_content)
+  end
+
   private
+    def respond_to_position(status, error = nil)
+      if request.xhr?
+        error ? render(plain: error, status: status) : head(status)
+      else
+        flash[:error] = error if error
+        redirect_to admin_pages_path, status: :see_other
+      end
+    end
+
+    # The position to give the page, :unchanged if it's already there, or
+    # nil if the request can't be carried out.
+    def new_position(page)
+      return if page.parent_id.nil? || Page.child_order != "position"
+      siblings = Page.where(parent_id: page.parent_id).where.not(id: page.id)
+      if (id = params[:before].presence || params[:after].presence)
+        sibling = siblings.find_by(id: id) or return
+        return params[:before].present? ? { before: sibling } : { after: sibling }
+      end
+      case params[:position]
+      when "first", "last" then params[:position].to_sym
+      when "up"
+        previous = siblings.where(position: ...page.position).order(:position).last
+        previous ? { before: previous } : :unchanged
+      when "down"
+        following = siblings.where(position: (page.position + 1)..).order(:position).first
+        following ? { after: following } : :unchanged
+      end
+    end
+
     def assign_page_attributes
       if params[:page_id].blank?
         self.model.slug = '/'
