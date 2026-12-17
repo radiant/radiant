@@ -6,6 +6,14 @@ class ActiveSupport::TestCase
   self.use_transactional_tests = true
   fixtures :all
 
+  # Radiant::Config caches settings in Rails.cache (a FileStore in tmp/cache)
+  # from an after_save callback. A test's config write is rolled back with its
+  # transaction but stays in that cache, so later tests, and later test runs,
+  # would read it. Rebuild the cache from the fixture data before each test.
+  setup do
+    Radiant::Config.initialize_cache
+  end
+
   # Prepare a page fixture for rendering by assigning request/response
   def prepare_page_for_render(fixture_name_or_page)
     page = fixture_name_or_page.is_a?(Symbol) ? pages(fixture_name_or_page) : fixture_name_or_page
