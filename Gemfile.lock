@@ -1,3 +1,18 @@
+PATH
+  remote: .
+  specs:
+    radiant (1.1.4)
+      RedCloth
+      acts_as_tree
+      bcrypt (~> 3.1)
+      importmap-rails
+      propshaft
+      radius (~> 0.7)
+      rails (~> 8.0)
+      stimulus-rails
+      turbo-rails
+      will_paginate
+
 GEM
   remote: https://rubygems.org/
   specs:
@@ -248,19 +263,10 @@ PLATFORMS
   x86_64-linux-musl
 
 DEPENDENCIES
-  RedCloth
-  acts_as_tree
-  bcrypt (~> 3.1)
   debug
-  importmap-rails
-  propshaft
   puma
-  radius (~> 0.7)
-  rails (~> 8.0)
+  radiant!
   sqlite3
-  stimulus-rails
-  turbo-rails
-  will_paginate
 
 BUNDLED WITH
    2.5.22
