@@ -7,6 +7,11 @@ require "action_mailer/railtie"
 require "active_job/railtie"
 require "rails/test_unit/railtie"
 
+# Loaded before the gems, so that extension gems can include
+# Radiant::Extension when Bundler loads them. Not autoloaded, so the list of
+# extensions it keeps survives code reloading in development.
+require_relative "../lib/radiant/extension"
+
 Bundler.require(*Rails.groups)
 
 require_relative "../lib/radiant"
@@ -30,6 +35,7 @@ module Radiant
         autoloader.ignore(
           Rails.root.join("lib/generators"),
           Rails.root.join("lib/plugins"),
+          Rails.root.join("lib/radiant/extension.rb"),
           Rails.root.join("lib/radiant/initializer.rb"),
           Rails.root.join("lib/radiant/cache.rb"),
           Rails.root.join("lib/radiant/setup.rb"),
@@ -37,6 +43,12 @@ module Radiant
           Rails.root.join("lib/radiant/task_support.rb")
         )
       end
+    end
+
+    # Add each extension's admin navigation, once AdminUI is available, and
+    # again after each code reload in development, which rebuilds AdminUI.
+    config.to_prepare do
+      Radiant::Extension.activate_extensions
     end
 
     # Load legacy plugins that monkey-patch core classes (must happen before autoloading)
