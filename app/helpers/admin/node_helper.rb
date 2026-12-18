@@ -63,7 +63,8 @@ module Admin::NodeHelper
     unless @current_node.children.empty? or level == 0
       image((expanded ? "collapse" : "expand"),
             :class => "expander", :alt => 'toggle children',
-            :title => '')
+            :title => '', :role => "button", :tabindex => 0,
+            :"aria-expanded" => expanded.to_s)
     else
       "".html_safe
     end
