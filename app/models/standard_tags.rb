@@ -1152,7 +1152,11 @@ module StandardTags
       paging = pagination_find_options(tag)
       result = []
       tag.locals.previous_headers = {}
-      displayed_children = paging ? findable.paginate(options.merge(paging)) : apply_find_options(findable, options)
+      displayed_children = if paging
+        apply_find_options(findable, options.except(:limit, :offset)).paginate(paging)
+      else
+        apply_find_options(findable, options)
+      end
       displayed_children.each_with_index do |item, i|
         tag.locals.child = item
         tag.locals.page = item
@@ -1234,7 +1238,10 @@ module StandardTags
     def pagination_find_options(tag)
       attr = tag.attr.symbolize_keys
       if attr[:paginated] == 'true'
-        pagination_parameters.merge(attr.slice(:per_page))
+        paging = (pagination_parameters || {}).to_h.symbolize_keys.slice(:page, :per_page)
+        paging[:page] = paging[:page].presence || 1
+        paging[:per_page] = attr[:per_page] if attr[:per_page]
+        paging
       else
         false
       end
@@ -1243,7 +1250,13 @@ module StandardTags
     def will_paginate_options(tag)
       attr = tag.attr.symbolize_keys
       if attr[:paginated] == 'true'
-        attr.slice(:class, :previous_label, :next_label, :inner_window, :outer_window, :separator, :per_page).merge({:renderer => Radiant::Pagination::LinkRenderer.new(tag.globals.page.path)})
+        options = attr.slice(:class, :previous_label, :next_label)
+        [:inner_window, :outer_window].each do |key|
+          options[key] = attr[key].to_i if attr[key] =~ /\A\d+\z/
+        end
+        options[:link_separator] = attr[:separator] if attr[:separator]
+        options[:container] = false if attr[:container] == 'false'
+        options.merge(:renderer => Radiant::Pagination::LinkRenderer.new(tag.globals.page.path))
       else
         {}
       end
