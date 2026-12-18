@@ -461,6 +461,126 @@ module StandardTags
   end
 
   desc %{
+    Gives access to the current page's grandchildren: the children of its
+    children, collected into one list. The tags inside work like the
+    @<r:children>@ tags and take the same @by@, @order@, @status@, @limit@,
+    @offset@ and pagination attributes. Grandchildren come from several
+    parents, so they are listed by @published_at@ unless @by@ is given.
+
+    *Usage:*
+
+    <pre><code><r:grandchildren>
+      <r:each [by="published_at"] [order="desc"] [limit="10"]>...</r:each>
+    </r:grandchildren></code></pre>
+  }
+  tag 'grandchildren' do |tag|
+    tag.locals.parent_ids = tag.locals.page.children.ids
+    tag.expand
+  end
+
+  desc %{
+    Renders the number of grandchildren. Takes the same @status@ attribute as
+    @<r:children:count>@.
+
+    *Usage:*
+
+    <pre><code><r:grandchildren:count /></code></pre>
+  }
+  tag 'grandchildren:count' do |tag|
+    apply_find_options(Page, aggregate_children(tag)).count
+  end
+
+  desc %{
+    Renders the contained elements for the first grandchild. Takes the same
+    ordering attributes as @<r:grandchildren:each>@.
+
+    *Usage:*
+
+    <pre><code><r:grandchildren:first>...</r:grandchildren:first></code></pre>
+  }
+  tag 'grandchildren:first' do |tag|
+    if first = apply_find_options(Page, aggregate_children(tag)).first
+      tag.locals.page = first
+      tag.expand
+    end
+  end
+
+  desc %{
+    Renders the contained elements for the last grandchild. Takes the same
+    ordering attributes as @<r:grandchildren:each>@.
+
+    *Usage:*
+
+    <pre><code><r:grandchildren:last>...</r:grandchildren:last></code></pre>
+  }
+  tag 'grandchildren:last' do |tag|
+    if last = apply_find_options(Page, aggregate_children(tag)).last
+      tag.locals.page = last
+      tag.expand
+    end
+  end
+
+  desc %{
+    Renders the contained elements for each grandchild. Takes the same
+    attributes as @<r:children:each>@, including @paginated="true"@, and the
+    same tags inside: @child@, @if_first@, @unless_first@, @if_last@,
+    @unless_last@ and @header@.
+
+    *Usage:*
+
+    <pre><code><r:grandchildren:each [offset="number"] [limit="number"]
+     [by="published_at|updated_at|created_at|slug|title"]
+     [order="asc|desc"]
+     [status="draft|reviewed|published|hidden|all"]
+     [paginated="true"]
+     [per_page="number"]
+     >
+     ...
+    </r:grandchildren:each>
+    </code></pre>
+  }
+  tag 'grandchildren:each' do |tag|
+    render_children_with_pagination(tag, :aggregate => true)
+  end
+
+  # Inside grandchildren:each, the same helper tags as inside children:each.
+  %w[child if_first unless_first if_last unless_last header].each do |name|
+    desc %{
+      Works as @<r:children:each:#{name}>@, inside @<r:grandchildren:each>@.
+    }
+    tag "grandchildren:each:#{name}" do |tag|
+      send("tag:children:each:#{name}", tag)
+    end
+  end
+
+  desc %{
+    Renders the contained elements only if the current page has one or more
+    grandchildren. The @status@ attribute limits the status of the
+    grandchildren counted, as on @<r:if_children>@; the default is
+    @"published"@.
+
+    *Usage:*
+
+    <pre><code><r:if_grandchildren [status="published"]>...</r:if_grandchildren></code></pre>
+  }
+  tag 'if_grandchildren' do |tag|
+    tag.expand if grandchildren_count(tag) > 0
+  end
+
+  desc %{
+    Renders the contained elements only if the current page has no
+    grandchildren. Takes the same @status@ attribute as
+    @<r:if_grandchildren>@.
+
+    *Usage:*
+
+    <pre><code><r:unless_grandchildren [status="published"]>...</r:unless_grandchildren></code></pre>
+  }
+  tag 'unless_grandchildren' do |tag|
+    tag.expand unless grandchildren_count(tag) > 0
+  end
+
+  desc %{
     Renders a counter value or one of the values given based on a global cycle counter. 
     
     To get a numeric counter just use the tag, or specify a start value with @start@.
@@ -1211,6 +1331,11 @@ module StandardTags
       options
     end
       
+    def grandchildren_count(tag)
+      tag.locals.parent_ids = tag.locals.page.children.ids
+      apply_find_options(Page, aggregate_children(tag)).count
+    end
+
     def aggregate_children(tag)
       options = children_find_options(tag)
       parent_ids = tag.locals.parent_ids
