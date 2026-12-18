@@ -1,12 +1,12 @@
 module Radiant
-  # Base class for Radiant extensions. Inherits from Rails::Engine so that
-  # extensions are standard Rails Engines — routes, models, controllers,
-  # views, migrations, and assets all work the normal Rails way.
+  # Makes a Rails engine a Radiant extension. Extensions are standard Rails
+  # engines (routes, models, controllers, views, migrations and assets all
+  # work the normal Rails way) that include this module to register admin
+  # navigation and describe themselves on the Extensions page:
   #
-  # Extensions register admin navigation items, Radius tags, and page types
-  # through a simple DSL:
+  #   class MyExtension < Rails::Engine
+  #     include Radiant::Extension
   #
-  #   class MyExtension < Radiant::Extension
   #     extension_name "My Extension"
   #     description    "Does something useful"
   #     version        "1.0.0"
@@ -17,11 +17,35 @@ module Radiant
   #     end
   #   end
   #
-  class Extension < Rails::Engine
-    # Class-level metadata accessors
-    class_attribute :extension_config, instance_writer: false, default: {}
+  # An extension must inherit from Rails::Engine itself: Rails only loads
+  # direct subclasses of Rails::Engine as engines, so an extension built on
+  # a subclass of it would never have its models, routes or migrations
+  # loaded.
+  module Extension
+    extend ActiveSupport::Concern
 
-    class << self
+    included do
+      unless superclass == Rails::Engine
+        raise ArgumentError, "#{name || self} must inherit from Rails::Engine to be a Radiant extension"
+      end
+
+      class_attribute :extension_config, instance_writer: false, default: {}
+      Radiant::Extension.extensions << self unless Radiant::Extension.extensions.include?(self)
+    end
+
+    # Every extension, in the order they were loaded.
+    def self.extensions
+      @extensions ||= []
+    end
+
+    # Applies all deferred navigation registrations for all extensions.
+    # Called once during app initialization after AdminUI is available, and
+    # again after each code reload in development.
+    def self.activate_extensions
+      extensions.each(&:activate_navigation)
+    end
+
+    class_methods do
       # Metadata DSL methods. Called with a value to set, without to get.
       def extension_name(value = nil)
         if value
@@ -56,12 +80,6 @@ module Radiant
       # Returns all navigation registrations for this extension.
       def nav_registrations
         @nav_registrations ||= []
-      end
-
-      # Applies all deferred navigation registrations for all extensions.
-      # Called once during app initialization after AdminUI is available.
-      def activate_extensions
-        descendants.each(&:activate_navigation)
       end
 
       # Applies this extension's navigation registrations to the admin UI.
