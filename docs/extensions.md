@@ -1,6 +1,6 @@
 # Radiant Extension API
 
-Radiant extensions are standard Rails Engines that inherit from
+Radiant extensions are standard Rails Engines that include
 `Radiant::Extension`. They are packaged as gems and installed via
 the Gemfile.
 
@@ -40,13 +40,16 @@ radiant-my_feature/
 
 ## Defining an Extension
 
-The engine class inherits from `Radiant::Extension`:
+The engine class inherits from `Rails::Engine` and includes
+`Radiant::Extension`:
 
 ```ruby
 # lib/radiant/my_feature/engine.rb
 module Radiant
   module MyFeature
-    class Engine < Radiant::Extension
+    class Engine < Rails::Engine
+      include Radiant::Extension
+
       extension_name "My Feature"
       description    "Adds a useful feature to Radiant"
       version        "1.0.0"
@@ -59,6 +62,12 @@ module Radiant
   end
 end
 ```
+
+The engine must inherit from `Rails::Engine` itself, not from another
+engine class: Rails only loads direct subclasses of `Rails::Engine`, so
+an extension built on a subclass would never have its models, routes or
+migrations loaded. Including `Radiant::Extension` in any other class
+raises an `ArgumentError`.
 
 The entry point file loads the engine:
 
@@ -172,5 +181,5 @@ all loaded automatically by Rails Engine conventions.
 Visit `/admin/extensions` in the admin UI, or programmatically:
 
 ```ruby
-Radiant::Extension.descendants
+Radiant::Extension.extensions
 ```
