@@ -14,6 +14,9 @@ gem "radius", "~> 0.7"
 gem "acts_as_tree"
 gem "RedCloth"
 gem "will_paginate" # TODO: Remove after replacing with built-in pagination
+# Radiant::AdminUI and Radiant::ResourceResponses use OpenStruct, which
+# Ruby 4.0 no longer includes.
+gem "ostruct"
 
 group :development, :test do
   gem "debug"
