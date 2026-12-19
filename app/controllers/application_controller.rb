@@ -1,7 +1,9 @@
 class ApplicationController < ActionController::Base
   include Authentication
 
-  protect_from_forgery
+  # Checked before the sign-in check, and refused: the default, which empties
+  # the session, would come after require_login has already found the user.
+  protect_from_forgery with: :exception, prepend: true
 
   before_action :set_current_user
   before_action :set_timezone
