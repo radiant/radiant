@@ -2,7 +2,13 @@
 
 <div class="outset">
   <%= render_region :top %>
-  <table class="index" id="pages" summary="<%= t('page_hierarchy') %>">
+  <table class="index" id="pages" summary="<%= t('page_hierarchy') %>"
+         data-controller="tree"
+         data-tree-children-url-value="<%= admin_page_children_path('ID', format: :js) %>"
+         data-tree-cookie-path-value="<%= admin_pages_path.delete_suffix('/pages') %>"
+         data-tree-expand-image-value="<%= image_path('admin/expand.png') %>"
+         data-tree-collapse-image-value="<%= image_path('admin/collapse.png') %>"
+         data-action="click->tree#toggle keydown->tree#keydown">
     <thead>
       <tr>
         <% render_region :sitemap_head do |sitemap_head| %>
