@@ -10,6 +10,7 @@
     <% end %>
     <%= javascript_importmap_tags %>
     <%= yield :meta %>
+    <%= yield :page_css %>
   </head>
   <body class="<%= body_classes.join(" ") %>">
     <div id="page">
