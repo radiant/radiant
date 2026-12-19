@@ -1,0 +1,13 @@
+# Where Active Storage keeps uploaded files, such as extensions' attachments.
+# Each environment names one of these with config.active_storage.service.
+# A site can add a cloud service here (Amazon S3, Google Cloud Storage or
+# another S3-compatible one) and name it in its production environment:
+# https://guides.rubyonrails.org/active_storage_overview.html#setup
+
+test:
+  service: Disk
+  root: <%= Rails.root.join("tmp/storage") %>
+
+local:
+  service: Disk
+  root: <%= Rails.root.join("storage") %>
