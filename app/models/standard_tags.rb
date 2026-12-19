@@ -331,34 +331,51 @@ module StandardTags
     tag.expand unless children > 0
   end
   
-    desc %{
-    Aggregates the children of multiple paths using the @paths@ attribute.
-    Useful for combining many different sections/categories into a single
-    feed or listing.
+  desc %{
+    Aggregates the children of multiple pages, given by their paths in the
+    @paths@ attribute or by their ids in the @ids@ attribute. Useful for
+    combining many different sections/categories into a single feed or
+    listing. If @ids@ is given, @paths@ is ignored. Pages that can't be found,
+    or that aren't published, are left out.
     
     *Usage*:
     
-    <pre><code><r:aggregate paths="/section1; /section2; /section3"> ... </r:aggregate></code></pre>
+    <pre><code><r:aggregate paths="/section1; /section2; /section3"> ... </r:aggregate>
+    <r:aggregate ids="4; 6; 7"> ... </r:aggregate></code></pre>
   }
   tag "aggregate" do |tag|
-    required_attr(tag, 'paths', 'urls')
-    paths = (tag.attr['paths']||tag.attr["urls"]).split(";").map(&:strip).reject(&:blank?).map { |u| clean_path u }
-    parent_ids = paths.map {|u| Page.find_by_path(u) }.map(&:id)
-    tag.locals.parent_ids = parent_ids
+    required_attr(tag, 'paths', 'urls', 'ids')
+    pages = if tag.attr['ids']
+      page_ids_attr(tag, 'ids').map { |id| find_published_page_by_id(id) }
+    else
+      paths = (tag.attr['paths']||tag.attr["urls"]).split(";").map(&:strip).reject(&:blank?).map { |u| clean_path u }
+      paths.map { |u| Page.find_by_path(u) }
+    end
+    tag.locals.parent_ids = pages.select { |page| page_found?(page) }.map(&:id)
     tag.expand
   end
   
   desc %{
     Sets the scope to the individual aggregated page allowing you to
-    iterate through each of the listed paths.
+    iterate through each of the listed pages. They come in the order their
+    paths or ids were given, unless @by@ or @order@ is set, which work as on
+    @<r:children:each>@.
     
     *Usage*:
     
-    <pre><code><r:aggregate:each paths="/section1; /section2; /section3"> ... </r:aggregate:each></code></pre>
+    <pre><code><r:aggregate paths="/section1; /section2; /section3">
+      <r:each [by="title"] [order="asc|desc"]> ... </r:each>
+    </r:aggregate></code></pre>
   }
   tag "aggregate:each" do |tag|
     aggregates = []
-    tag.locals.aggregated_pages = tag.locals.parent_ids.map {|p| Page.find(p)}
+    pages = Page.where(id: tag.locals.parent_ids)
+    tag.locals.aggregated_pages = if tag.attr['by'] || tag.attr['order']
+      pages.reorder(children_find_options(tag)[:order], :id).to_a
+    else
+      by_id = pages.index_by(&:id)
+      tag.locals.parent_ids.filter_map { |id| by_id[id] }
+    end
     tag.locals.aggregated_pages.each do |aggregate_page|
       tag.locals.page = aggregate_page
       aggregates << tag.expand
@@ -1019,22 +1036,63 @@ module StandardTags
   end
 
   desc %{
-    Inside this tag all page related tags refer to the page found at the @path@ attribute.
-    @path@s may be relative or absolute paths.
+    Inside this tag all page related tags refer to the page found at the @path@
+    attribute, or with the id given in the @id@ attribute. @path@s may be
+    relative or absolute paths. If @id@ is given, @path@ is ignored. Renders
+    nothing if no published page is found.
 
     *Usage:*
 
-    <pre><code><r:find path="value_to_find">...</r:find></code></pre>
+    <pre><code><r:find path="value_to_find">...</r:find>
+    <r:find id="12">...</r:find></code></pre>
   }
   tag 'find' do |tag|
-    required_attr(tag,'path','url')
-    path = tag.attr['path'] || tag.attr['url']
-
-    found = Page.find_by_path(absolute_path_for(tag.locals.page.path, path))
+    required_attr(tag,'path','url','id')
+    found = if tag.attr['id']
+      find_published_page_by_id(page_id_attr(tag, 'id'))
+    else
+      path = tag.attr['path'] || tag.attr['url']
+      Page.find_by_path(absolute_path_for(tag.locals.page.path, path))
+    end
     if page_found?(found)
       tag.locals.page = found
       tag.expand
     end
+  end
+
+  desc %{
+    Renders the id of the current page.
+
+    *Usage:*
+
+    <pre><code><r:id /></code></pre>
+  }
+  tag 'id' do |tag|
+    tag.locals.page.id.to_s
+  end
+
+  desc %{
+    Renders the contained elements only if the current page's id is one of
+    the ids in the @in@ attribute, separated by commas.
+
+    *Usage:*
+
+    <pre><code><r:if_id in="4, 6, 7">...</r:if_id></code></pre>
+  }
+  tag 'if_id' do |tag|
+    tag.expand if page_ids_attr(tag, 'in').include?(tag.locals.page.id)
+  end
+
+  desc %{
+    Renders the contained elements unless the current page's id is one of the
+    ids in the @in@ attribute, separated by commas.
+
+    *Usage:*
+
+    <pre><code><r:unless_id in="4, 6, 7">...</r:unless_id></code></pre>
+  }
+  tag 'unless_id' do |tag|
+    tag.expand unless page_ids_attr(tag, 'in').include?(tag.locals.page.id)
   end
 
   desc %{
@@ -1503,6 +1561,31 @@ module StandardTags
 
     def page_found?(page)
       page && !(FileNotFoundPage === page)
+    end
+
+    # The page with this id, if it is published and not virtual: the pages
+    # Page.find_by_path would find on the live site.
+    def find_published_page_by_id(id)
+      page = Page.find_by(id: id)
+      page if page && page.published? && !page.virtual?
+    end
+
+    # A single page id from an attribute, as an integer.
+    def page_id_attr(tag, name)
+      ids = page_ids_attr(tag, name)
+      raise TagError.new("`#{name}' attribute of `#{tag.name}' tag must be a single page id") unless ids.size == 1
+      ids.first
+    end
+
+    # Page ids from an attribute, separated by commas or semicolons, as
+    # integers.
+    def page_ids_attr(tag, name)
+      value = tag.attr[name].to_s
+      ids = value.split(/[,;]/).map(&:strip).reject(&:blank?)
+      if ids.empty? || ids.any? { |id| id !~ /\A\d+\z/ }
+        raise TagError.new("`#{tag.name}' tag must contain a `#{name}' attribute of page ids, such as \"4, 6, 7\"")
+      end
+      ids.map(&:to_i)
     end
 
     def boolean_attr_or_error(tag, attribute_name, default)
