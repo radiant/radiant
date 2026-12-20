@@ -69,6 +69,10 @@ module Radiant
     
     self.table_name = "config"
     after_save :update_cache
+    # The setting's definition checks its value (see Definition#validate).
+    # Rails 2 ran a method named validate by itself; Rails 3 and later
+    # need it named.
+    validate :validate
     attr_reader :definition
     
     class ConfigError < RuntimeError; end

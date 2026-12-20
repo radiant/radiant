@@ -31,7 +31,10 @@ Rails.application.routes.draw do
   get "error/404", to: "site#not_found"
   get "error/500", to: "site#error"
 
-  # Front-end page serving (catch-all, must be last)
+  # Front-end page serving (catch-all, must be last). Active Storage's file
+  # addresses (under /rails/active_storage) are drawn after these routes,
+  # so the catch-all leaves them alone.
   root to: "site#show_page"
-  get "*url", to: "site#show_page"
+  get "*url", to: "site#show_page",
+              constraints: ->(request) { !request.path.start_with?("#{ActiveStorage.routes_prefix}/") }
 end

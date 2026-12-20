@@ -9,4 +9,7 @@ Rails.application.configure do
   config.log_level = :info
   config.assume_ssl = true
   config.force_ssl = true
+  # Where uploaded files go: a service named in config/storage.yml. A site
+  # with more than one server, or with no lasting disk, names a cloud one there.
+  config.active_storage.service = :local
 end
