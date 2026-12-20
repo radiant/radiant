@@ -32,6 +32,21 @@ class Admin::ConfigurationControllerTest < ActionDispatch::IntegrationTest
     assert_equal "New Title", Radiant::Config["admin.title"]
   end
 
+  test "update refuses a value the setting's definition doesn't allow, and shows why" do
+    saved = Radiant::Config.definitions.dup
+    Radiant::Config.definitions["site.host"] = Radiant::Config::Definition.new(select_from: %w[a.example b.example])
+    patch admin_configuration_path, params: {config: {"admin.title" => "New Title", "site.host" => "c.example"}}
+    assert_response :success
+    assert_equal "Configuration error: please check the form", flash[:error]
+    refute_equal "c.example", Radiant::Config["site.host"]
+    refute_equal "New Title", Radiant::Config["admin.title"], "nothing is saved"
+    # The field, not its HTML as text, with the reason.
+    assert_select "span.error-with-field select[name='config[site.host]'] option", 3, "blank and the two choices"
+    assert_select "span.error-with-field span.error", "this must be one of the permitted values"
+  ensure
+    Radiant.config_definitions = saved
+  end
+
   test "update denied for non-admin" do
     original_title = Radiant::Config["admin.title"]
     logout

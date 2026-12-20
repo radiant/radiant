@@ -5,6 +5,7 @@ require "action_controller/railtie"
 require "action_view/railtie"
 require "action_mailer/railtie"
 require "active_job/railtie"
+require "active_storage/engine"
 require "rails/test_unit/railtie"
 
 # Loaded before the gems, so that extension gems can include
@@ -36,11 +37,8 @@ module Radiant
           Rails.root.join("lib/generators"),
           Rails.root.join("lib/plugins"),
           Rails.root.join("lib/radiant/extension.rb"),
-          Rails.root.join("lib/radiant/initializer.rb"),
           Rails.root.join("lib/radiant/cache.rb"),
-          Rails.root.join("lib/radiant/setup.rb"),
-          Rails.root.join("lib/radiant/pagination/link_renderer.rb"),
-          Rails.root.join("lib/radiant/task_support.rb")
+          Rails.root.join("lib/radiant/pagination/link_renderer.rb")
         )
       end
     end
@@ -51,11 +49,9 @@ module Radiant
       Radiant::Extension.activate_extensions
     end
 
-    # Load legacy plugins that monkey-patch core classes (must happen before autoloading)
+    # Load plugins that monkey-patch core classes (must happen before autoloading)
     config.before_initialize do
-      %w[active_record_extensions object_extensions].each do |plugin|
-        require Rails.root.join("lib/plugins/#{plugin}/lib/#{plugin}")
-      end
+      require Rails.root.join("lib/plugins/active_record_extensions/lib/active_record_extensions")
     end
   end
 end

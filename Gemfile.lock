@@ -148,6 +148,7 @@ GEM
       racc (~> 1.4)
     nokogiri (1.19.1-x86_64-linux-musl)
       racc (~> 1.4)
+    ostruct (0.6.3)
     pp (0.6.3)
       prettyprint
     prettyprint (0.2.0)
@@ -253,6 +254,7 @@ DEPENDENCIES
   bcrypt (~> 3.1)
   debug
   importmap-rails
+  ostruct
   propshaft
   puma
   radius (~> 0.7)

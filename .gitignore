@@ -3,6 +3,7 @@ db/*.db
 log/*.log
 pkg
 tmp/*
+storage/*
 .DS_Store
 .svn
 TAGS
