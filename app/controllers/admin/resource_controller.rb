@@ -28,7 +28,8 @@ class Admin::ResourceController < ApplicationController
     r.not_found.publish(:xml, :json) { head :not_found }
     r.not_found.default { announce_not_found; redirect_to :action => "index" }
 
-    r.invalid.publish(:xml, :json) { render format_symbol => model.errors, :status => :unprocessable_entity }
+    r.invalid.json { render json: model.errors, status: :unprocessable_entity }
+    r.invalid.xml { render xml: model.errors.full_messages.to_xml(root: "errors", children: "error"), status: :unprocessable_entity }
     # An error status, so Turbo draws the form again with its errors; with
     # 200 it shows nothing, and the save seems to do nothing. As HTML,
     # since Turbo asks for a turbo stream first.

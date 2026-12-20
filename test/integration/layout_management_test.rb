@@ -52,6 +52,15 @@ class LayoutManagementTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body.keys, "name"
   end
 
+  test "an XML request for a layout that doesn't save gets its errors" do
+    post admin_layouts_path, params: { layout: { name: "", content: "<r:content />" } },
+      headers: { "Accept" => "application/xml" }
+    assert_response :unprocessable_entity
+    assert_equal "application/xml", response.media_type
+    errors = Nokogiri::XML(response.body).xpath("/errors/error").map(&:text)
+    assert_includes errors, Layout.new.tap(&:valid?).errors.full_messages_for(:name).first
+  end
+
   test "a save over someone else's changes shows the form again, with a conflict status" do
     layout = layouts(:main)
     stale = layout.lock_version
