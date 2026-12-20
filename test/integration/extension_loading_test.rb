@@ -12,13 +12,13 @@ class ExtensionLoadingTest < ActiveSupport::TestCase
     require File.expand_path("config/environment", ARGV[0])
     engines = Rails.application.railties.select { _1.is_a?(Rails::Engine) }.map { _1.class.name }
     admin = Radiant::AdminUI.instance
-    route = Rails.application.routes.recognize_path("/sample-extension-check") rescue nil
+    response = Rack::MockRequest.new(Rails.application).get("/sample-extension-check")
     puts JSON.generate(
       engines: engines,
       extensions: Radiant::Extension.extensions.map(&:name),
       model: (SampleExtension::Widget.loaded? rescue false),
       nav: admin.nav["Content"]&.[]("Samples")&.url,
-      route: !route.nil?
+      route: response.body
     )
   RUBY
 
@@ -59,6 +59,6 @@ class ExtensionLoadingTest < ActiveSupport::TestCase
   end
 
   test "draws the extension's routes" do
-    assert @result["route"]
+    assert_equal "sample extension route", @result["route"]
   end
 end

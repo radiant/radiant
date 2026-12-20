@@ -10,6 +10,4 @@ Gem::Specification.new do |s|
   s.files = Dir.chdir(File.expand_path(__dir__)) do
     Dir["{app,config,db,lib}/**/*", "README.md"]
   end
-
-  s.add_dependency "radiant", ">= 2.0"
 end

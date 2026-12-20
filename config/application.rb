@@ -49,6 +49,14 @@ module Radiant
       Radiant::Extension.activate_extensions
     end
 
+    # Match CMS pages after the host and extension routes.
+    initializer "radiant.page_route" do |app|
+      app.routes.append do
+        get "*url", to: "site#show_page",
+                    constraints: ->(request) { !request.path.start_with?("#{ActiveStorage.routes_prefix}/") }
+      end
+    end
+
     # Load plugins that monkey-patch core classes (must happen before autoloading)
     config.before_initialize do
       require Rails.root.join("lib/plugins/active_record_extensions/lib/active_record_extensions")
