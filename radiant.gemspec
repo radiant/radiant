@@ -18,8 +18,23 @@ Gem::Specification.new do |s|
   s.required_ruby_version = ">= 3.3"
 
   s.files = Dir.chdir(__dir__) do
-    Dir["{app,config,db,lib,public}/**/*", "bin/*", "config.ru", "Rakefile", "*.md"] -
-      Dir["config/database.yml", "db/*.db", "log/**/*", "tmp/**/*", "bin/radiant"]
+    # Keep site-specific configuration and database files out of release gems.
+    files = Dir[
+      "{app,lib,public}/**/*", "public/.htaccess",
+      "bin/{importmap,rails,rake}",
+      "config/{application,boot,environment,importmap,preinitializer,routes}.rb",
+      "config/environments/{development,production,test}.rb",
+      "config/initializers/{rails_patch,string_extensions,tmp}.rb",
+      "config/locales/{en,en_available_tags}.yml",
+      "config/database.{db2,mysql,postgresql,sqlite,sqlserver}.yml",
+      "config/{compass.config,cucumber.yml,storage.yml}",
+      "db/migrate/*.rb", "db/{schema,seeds}.rb",
+      "config.ru", "Rakefile", "{CHANGELOG,CONTRIBUTORS,INSTALL,LICENSE,README}.md"
+    ]
+    files.reject! do |file|
+      file.start_with?("public/assets/", "public/stylesheets/admin/", "public/tmp/")
+    end
+    files.select { |file| File.file?(file) && !File.symlink?(file) }
   end
   s.require_paths = ["lib"]
 
