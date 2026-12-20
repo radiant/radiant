@@ -35,4 +35,7 @@ Gem::Specification.new do |s|
   s.add_dependency "acts_as_tree"
   s.add_dependency "RedCloth"
   s.add_dependency "will_paginate" # TODO: Remove after replacing with built-in pagination
+  # Radiant::AdminUI and Radiant::ResourceResponses use OpenStruct, which
+  # Ruby 4.0 no longer includes (radiant/radiant#484).
+  s.add_dependency "ostruct"
 end
