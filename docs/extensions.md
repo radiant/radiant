@@ -76,6 +76,20 @@ The entry point file loads the engine:
 require "radiant/my_feature/engine"
 ```
 
+## Migrating an Existing Extension
+
+Change the extension class declaration from `class Engine < Radiant::Extension`
+to `class Engine < Rails::Engine`, then add `include Radiant::Extension`
+inside the class. Keep the existing engine namespace, entry-point require,
+metadata and `nav` blocks. Keeping the engine name also preserves the migration
+task namespace. Leave models, routes and migrations in their Rails engine
+directories.
+
+The Rails 8 host application provides Radiant and Rails through its Gemfile.
+If an older extension gemspec declares a dependency on the published
+`radiant` gem, remove that dependency when migrating to this host. The
+published gemspec targets an earlier Rails version.
+
 ## Metadata Methods
 
 | Method           | Description                          |
@@ -108,8 +122,8 @@ end
 
 ## Routes
 
-Define routes in `config/routes.rb` — they are loaded automatically
-by Rails Engine conventions:
+Define routes in the engine's `config/routes.rb`. Radiant checks engine routes
+before its catch-all page route.
 
 ```ruby
 Rails.application.routes.draw do
@@ -124,7 +138,7 @@ end
 Place migrations in `db/migrate/`. Install them in the host app:
 
 ```bash
-bin/rails radiant_my_feature:install:migrations
+bin/rails radiant_my_feature_engine:install:migrations
 bin/rails db:migrate
 ```
 
@@ -169,7 +183,7 @@ Run `bundle install`, copy migrations, and migrate:
 
 ```bash
 bundle install
-bin/rails radiant_my_feature:install:migrations
+bin/rails radiant_my_feature_engine:install:migrations
 bin/rails db:migrate
 ```
 
