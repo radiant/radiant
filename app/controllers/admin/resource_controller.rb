@@ -28,11 +28,15 @@ class Admin::ResourceController < ApplicationController
     r.not_found.publish(:xml, :json) { head :not_found }
     r.not_found.default { announce_not_found; redirect_to :action => "index" }
 
-    r.invalid.publish(:xml, :json) { render format_symbol => model.errors, :status => :unprocessable_entity }
-    r.invalid.default { announce_validation_errors; render :action => template_name }
+    r.invalid.json { render json: model.errors, status: :unprocessable_entity }
+    r.invalid.xml { render xml: model.errors.full_messages.to_xml(root: "errors", children: "error"), status: :unprocessable_entity }
+    # An error status, so Turbo draws the form again with its errors; with
+    # 200 it shows nothing, and the save seems to do nothing. As HTML,
+    # since Turbo asks for a turbo stream first.
+    r.invalid.default { announce_validation_errors; render :action => template_name, :formats => [:html], :status => :unprocessable_entity }
 
     r.stale.publish(:xml, :json) { head :conflict }
-    r.stale.default { announce_update_conflict; render :action => template_name }
+    r.stale.default { announce_update_conflict; render :action => template_name, :formats => [:html], :status => :conflict }
 
     r.create.publish(:xml, :json) { render format_symbol => model, :status => :created, :location => url_for(:format => format_symbol, :id => model) }
     r.create.default { redirect_to continue_url(params), status: :see_other }
@@ -118,18 +122,12 @@ class Admin::ResourceController < ApplicationController
 
   protected
 
-    rescue_from ActiveRecord::RecordInvalid do |e|
-      announce_validation_errors
-      render action: template_name
-    end
-    rescue_from ActiveRecord::StaleObjectError do |e|
-      announce_update_conflict
-      render action: template_name
-    end
-    rescue_from ActiveRecord::RecordNotFound do |e|
-      announce_not_found
-      redirect_to action: "index"
-    end
+    # The declared responses, as Radiant 1's rescue_action used them, so an
+    # XML or JSON request gets its own answer and a page gets an error
+    # status as well as the form again.
+    rescue_from(ActiveRecord::RecordInvalid) { response_for :invalid }
+    rescue_from(ActiveRecord::StaleObjectError) { response_for :stale }
+    rescue_from(ActiveRecord::RecordNotFound) { response_for :not_found }
     
     def permitted_resource_params
       params.require(model_symbol).permit!

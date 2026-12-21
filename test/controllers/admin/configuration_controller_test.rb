@@ -36,7 +36,7 @@ class Admin::ConfigurationControllerTest < ActionDispatch::IntegrationTest
     saved = Radiant::Config.definitions.dup
     Radiant::Config.definitions["site.host"] = Radiant::Config::Definition.new(select_from: %w[a.example b.example])
     patch admin_configuration_path, params: {config: {"admin.title" => "New Title", "site.host" => "c.example"}}
-    assert_response :success
+    assert_response :unprocessable_entity
     assert_equal "Configuration error: please check the form", flash[:error]
     refute_equal "c.example", Radiant::Config["site.host"]
     refute_equal "New Title", Radiant::Config["admin.title"], "nothing is saved"

@@ -22,6 +22,7 @@ class Admin::PreferencesControllerTest < ActionDispatch::IntegrationTest
 
   test "update rejects invalid params" do
     patch admin_preferences_path, params: {user: {admin: true}}
+    assert_response :unprocessable_entity, "an error status, so Turbo shows the form again"
     # Should reject attempt to escalate privileges
     assert_not users(:existing).reload.admin?
   end

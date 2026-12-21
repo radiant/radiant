@@ -20,6 +20,9 @@ class Admin::WelcomeController < ApplicationController
     if current_user
       redirect_to (session[:return_to] || welcome_url)
       session[:return_to] = nil
+    elsif request.post?
+      # An error status, so Turbo shows the form again with the message.
+      render status: :unprocessable_entity
     end
   end
 

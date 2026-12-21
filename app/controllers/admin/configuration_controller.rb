@@ -33,10 +33,10 @@ class Admin::ConfigurationController < ApplicationController
         end
       rescue ActiveRecord::RecordInvalid => e
         flash[:error] = "Configuration error: please check the form"
-        render :action => :edit
+        render :action => :edit, :status => :unprocessable_entity
       rescue Radiant::Config::ConfigError => e
         flash[:error] = "Configuration error: #{e}"
-        render :action => :edit
+        render :action => :edit, :status => :unprocessable_entity
       end
     end
   end
