@@ -633,7 +633,21 @@ table.index#pages td.actions button.move {
 table.index#pages td.actions button.move:hover:not([disabled]) { border-color: #0066cc; color: #0066cc; }
 table.index#pages td.actions button.move:focus-visible { outline: 2px solid #0066cc; outline-offset: 1px; }
 table.index#pages td.actions button.move[disabled] { color: #c3ccd2; cursor: default; }
-table.index#pages tr.page[draggable=true] td.name { cursor: grab; }
+.page-drag-instructions { margin: 0; padding: 10px 14px; background: #fff; color: #333; }
+table.index#pages .page-drag-handle {
+  display: inline-block;
+  margin-inline-start: 0.35em;
+  padding: 0.1em 0.35em;
+  border: 1px solid #a4afb7;
+  border-radius: 3px;
+  background: #fff;
+  color: #3b4b59;
+  font-size: 1rem;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: grab;
+  user-select: none;
+}
 table.index#pages tr.page.dragging { opacity: 0.4; }
 table.index#pages tr.page.drop_before td { box-shadow: inset 0 3px 0 #0066cc; }
 table.index#pages tr.page.drop_after td { box-shadow: inset 0 -3px 0 #0066cc; }

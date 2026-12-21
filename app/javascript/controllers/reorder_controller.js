@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Moves pages in the admin page tree (#471), by dragging a row or with its
+// Moves pages in the admin page tree (#471), by dragging a handle or with its
 // Move Up and Move Down buttons. Works with the tree controller on the same
 // table: rows are <tr class="page level_N" id="page_ID"
 // data-parent-id="PARENT">, and a page's branch is the rows after it with a
@@ -29,8 +29,9 @@ export default class extends Controller {
   static values = { url: String, ordered: Boolean }
 
   start(event) {
-    const row = event.target.closest?.("tr.page[draggable=true]")
-    if (!row || event.target.closest("form")) return
+    const handle = event.target.closest?.(".page-drag-handle")
+    if (!handle) return
+    const row = handle.closest("tr.page")
     if (this.pending) {
       event.preventDefault()
       return
@@ -48,8 +49,12 @@ export default class extends Controller {
     if (!drop) return
     event.preventDefault()
     event.dataTransfer.dropEffect = "move"
-    this.marked = drop.target
-    drop.target.classList.add(`drop_${drop.placement}`)
+    this.marked = drop.placement === "after" ? this.branchOf(drop.target).at(-1) : drop.target
+    this.marked.classList.add(`drop_${drop.placement}`)
+  }
+
+  leave(event) {
+    if (!this.element.contains(event.relatedTarget)) this.clearMarker()
   }
 
   drop(event) {

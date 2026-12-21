@@ -1,7 +1,7 @@
 <% movable = movable?(level, simple) %>
 <% reorder = reorderable?(level, simple) %>
 <tr class="page level_<%= level %><%= children_class %><%= virtual_class %>" id="page_<%= page.id %>"
-    data-parent-id="<%= page.parent_id %>"<% if movable %> draggable="true"<% end %>>
+    data-parent-id="<%= page.parent_id %>">
   <% render_region :node, :locals => {:page => page, :level => level, :simple => simple} do |node| %>
     <% node.title_column do %>
       <td class="name" style="padding-left: <%= padding_left(level) %>px">
@@ -11,6 +11,9 @@
             <%= node_title %>
           <% else %>
             <%= expander(level) + link_to("#{icon} #{node_title}".html_safe, edit_admin_page_url(page), :title => page.path) %>
+            <% if movable %>
+              <span class="page-drag-handle" draggable="true" title="<%= t('text.pages.drag_page') %>" aria-hidden="true">⠿</span>
+            <% end %>
             <%= page_type %>
             <%= spinner %>
           <% end %>

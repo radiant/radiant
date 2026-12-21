@@ -196,6 +196,9 @@ en:
       move_not_allowed: "%{parent} can't have a page of this type below it."
       move_slug_taken: "%{parent} already has a page with the slug “%{slug}”. Change this page's slug first."
       moved: "%{title} was moved. Its address is now %{url}"
+      drag_page: 'Drag page'
+      drag_manual: 'Drag a page by its handle (⠿) to the top or bottom edge of a sibling to reorder it. Drop on the middle of a page to move it underneath.'
+      drag_sorted: 'Sibling reordering is unavailable while the tree is sorted by title or publication date. You can still drag a page by its handle (⠿) onto another page to move it underneath.'
       reorder_failed: "That page can't be moved there."
     users: 
       remove_warning: 'Are you sure you want to <strong class="warning">permanently remove</strong> the following user?'
