@@ -2,7 +2,9 @@ require "test_helper"
 
 class Radiant::ExtensionTest < ActiveSupport::TestCase
   # Define a test extension for use in tests
-  class TestExtension < Radiant::Extension
+  class TestExtension < Rails::Engine
+    include Radiant::Extension
+
     extension_name "Test"
     description    "A test extension"
     version        "1.0.0"
@@ -13,13 +15,15 @@ class Radiant::ExtensionTest < ActiveSupport::TestCase
     end
   end
 
-  class MinimalExtension < Radiant::Extension
+  class MinimalExtension < Rails::Engine
+    include Radiant::Extension
     # No metadata set — tests defaults
   end
 
   # Simulates the Radiant::MyFeature::Engine naming convention from the generator
   module SampleFeature
-    class Engine < Radiant::Extension
+    class Engine < Rails::Engine
+      include Radiant::Extension
       description "Sample feature for testing"
     end
   end
@@ -52,10 +56,11 @@ class Radiant::ExtensionTest < ActiveSupport::TestCase
     assert_nil MinimalExtension.description
   end
 
-  test "descendants includes subclasses" do
-    descendants = Radiant::Extension.descendants
-    assert_includes descendants, TestExtension
-    assert_includes descendants, MinimalExtension
+  test "extensions lists the engines that include it" do
+    extensions = Radiant::Extension.extensions
+    assert_includes extensions, TestExtension
+    assert_includes extensions, MinimalExtension
+    assert_includes extensions, SampleFeature::Engine
   end
 
   test "nav_registrations stores navigation configuration" do
@@ -89,5 +94,17 @@ class Radiant::ExtensionTest < ActiveSupport::TestCase
 
   test "inherits from Rails::Engine" do
     assert TestExtension < Rails::Engine
+  end
+
+  test "only a Rails engine can be an extension" do
+    error = assert_raises(ArgumentError) do
+      Class.new { include Radiant::Extension }
+    end
+    assert_match "must inherit from Rails::Engine", error.message
+
+    # Not even a subclass of another engine: Rails wouldn't load it.
+    assert_raises(ArgumentError) do
+      Class.new(Class.new(Rails::Engine)) { include Radiant::Extension }
+    end
   end
 end
