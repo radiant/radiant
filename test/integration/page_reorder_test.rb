@@ -110,8 +110,9 @@ class PageReorderTest < ActionDispatch::IntegrationTest
 
   test "fetched children get the same buttons" do
     get admin_page_children_path(@parent, format: :js, level: 1), xhr: true
-    assert_equal [true, false], %w[up down].map { css_select("tr#page_#{pages(:child).id} form.move_#{_1} button").first.key?("disabled") }
-    assert_equal [false, true], %w[up down].map { css_select("tr#page_#{pages(:child_3).id} form.move_#{_1} button").first.key?("disabled") }
+    rows = Rails::Dom::Testing.html_document_fragment.parse("<table>#{response.body}</table>")
+    assert_equal [true, false], %w[up down].map { rows.at_css("tr#page_#{pages(:child).id} form.move_#{_1} button").key?("disabled") }
+    assert_equal [false, true], %w[up down].map { rows.at_css("tr#page_#{pages(:child_3).id} form.move_#{_1} button").key?("disabled") }
   end
 
   test "no reordering is offered while the tree is listed by another order" do

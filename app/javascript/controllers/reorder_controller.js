@@ -31,6 +31,10 @@ export default class extends Controller {
   start(event) {
     const row = event.target.closest?.("tr.page[draggable=true]")
     if (!row || event.target.closest("form")) return
+    if (this.pending) {
+      event.preventDefault()
+      return
+    }
     this.dragged = row
     this.branch = this.branchOf(row)
     event.dataTransfer.effectAllowed = "move"
@@ -74,6 +78,7 @@ export default class extends Controller {
     const form = event.target.closest("form[data-reorder-direction]")
     if (!form) return
     event.preventDefault()
+    if (this.pending) return
     const row = form.closest("tr.page")
     const direction = form.dataset.reorderDirection
     const sibling = direction === "up" ? this.previousSibling(row) : this.nextSibling(row)
@@ -86,6 +91,7 @@ export default class extends Controller {
   // Moves a page under another parent. The server answers with the page's
   // new address, which the reloaded tree shows.
   async moveTo(row, params) {
+    this.pending = true
     this.branchOf(row).forEach(r => r.classList.add("moving"))
     try {
       await this.send(row, params)
@@ -93,10 +99,13 @@ export default class extends Controller {
     } catch (error) {
       this.branchOf(row).forEach(r => r.classList.remove("moving"))
       window.alert(error.message)
+    } finally {
+      this.pending = false
     }
   }
 
   async move(row, target, placement, params, refocus) {
+    this.pending = true
     const branch = this.branchOf(row)
     const anchor = branch[branch.length - 1].nextElementSibling
     const parent = row.parentElement
@@ -114,6 +123,8 @@ export default class extends Controller {
       anchor ? anchor.before(...branch) : parent.append(...branch)
       this.updateButtons(row.dataset.parentId)
       window.alert(error.message)
+    } finally {
+      this.pending = false
     }
   }
 

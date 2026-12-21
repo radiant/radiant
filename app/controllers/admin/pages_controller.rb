@@ -53,29 +53,45 @@ class Admin::PagesController < Admin::ResourceController
   # siblings needs the tree listed by position, since the order can't be
   # seen otherwise; moving to another parent doesn't.
   def position
-    page = Page.find(params[:id])
-    parent = params[:parent_id].present? ? Page.find_by(id: params[:parent_id]) : page.parent
-    error = move_error(page, parent)
-    target = new_position(page, parent) unless error
-    if error || target.nil?
-      return respond_to_position(:unprocessable_entity, error: error || t("text.pages.reorder_failed"))
+    status, error, page, parent = Page.transaction do
+      # Lock the tree before validating ancestry so simultaneous moves
+      # cannot place two pages under each other.
+      Page.lock.find_by(parent_id: nil)
+      reposition_page
     end
 
-    if parent.id == page.parent_id
-      page.update!(position: target) unless target == :unchanged
-      clear_model_cache
-      respond_to_position(:no_content)
-    else
-      page.parent = parent
-      page.position = target unless target == :unchanged
-      page.save!
-      clear_model_cache
+    return respond_to_position(status, error: error) if error
+
+    clear_model_cache
+    if parent
       expand_rows(parent)
-      respond_to_position(:ok, notice: t("text.pages.moved", title: page.title, url: page.url))
+      respond_to_position(status, notice: t("text.pages.moved", title: page.title, url: page.url))
+    else
+      respond_to_position(status)
     end
   end
 
   private
+    def reposition_page
+      page = Page.find(params[:id])
+      parent = params[:parent_id].present? ? Page.find_by(id: params[:parent_id]) : page.parent
+      error = move_error(page, parent)
+      target = new_position(page, parent) unless error
+      if error || target.nil?
+        return [:unprocessable_entity, error || t("text.pages.reorder_failed")]
+      end
+
+      if parent.id == page.parent_id
+        page.update!(position: target) unless target == :unchanged
+        [:no_content]
+      else
+        page.parent = parent
+        page.position = target unless target == :unchanged
+        page.save!
+        [:ok, nil, page, parent]
+      end
+    end
+
     def respond_to_position(status, error: nil, notice: nil)
       flash[:notice] = notice if notice
       if request.xhr?

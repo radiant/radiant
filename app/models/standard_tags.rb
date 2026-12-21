@@ -1493,7 +1493,6 @@ module StandardTags
       apply_find_options(Page, aggregate_children(tag)).count
     end
 
-; /^>>>>>>> dfcc8fa4/d
     # The sibling just after (or before) the current page in the order
     # children:each would list them. `by` is checked against the page's
     # columns by children_find_options before it reaches the query, and
@@ -1518,7 +1517,6 @@ module StandardTags
         order = [column.desc, id.desc]
       end
       parent.children.where(options[:conditions]).where(after).reorder(order).first
->>>>>>> dfcc8fa4 (feat: add r:next and r:previous sibling tags to core)
     end
 
     # Aggregated children come from several parents, so a manual position

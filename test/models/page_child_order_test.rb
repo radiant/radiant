@@ -42,7 +42,9 @@ class PageChildOrderTest < ActiveSupport::TestCase
   end
 
   test "child order falls back to position for an unknown value" do
-    set_child_order "lock_version; DROP TABLE pages"
+    set_child_order "title"
+    Radiant::Config.where(key: "defaults.page.child_order").update_all(value: "legacy")
+    Radiant::Config.initialize_cache
     assert_equal "position", Page.child_order
   end
 
