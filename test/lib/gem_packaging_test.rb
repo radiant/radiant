@@ -11,13 +11,13 @@ class GemPackagingTest < Minitest::Test
       included = %w[
         config/boot.rb config/environment.rb config/database.sqlite.yml
         db/migrate/001_create_radiant_tables.rb db/schema.rb public/.htaccess
-        app/models/page.rb lib/radiant.rb README.md
+        app/models/page.rb bin/radiant lib/radiant.rb README.md
       ]
       excluded = %w[
         config/database.yml config/master.key config/local.yml config/initializers/local.rb
         db/development.sqlite3 db/private/archive.db public/assets/compiled.css
         public/stylesheets/admin/generated.css public/tmp/local.html
-        storage/development.sqlite3 bin/radiant
+        storage/development.sqlite3
       ]
 
       FileUtils.cp(File.join(source, "radiant.gemspec"), build_dir)

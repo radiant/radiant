@@ -1,53 +1,65 @@
 #!/usr/bin/env ruby
 
-ENV['RAILS_ENV'] ||= 'production'
+require "fileutils"
+require "optparse"
+require_relative "../lib/radiant"
 
-$LOAD_PATH << File.join(File.dirname(__FILE__), '..')
-
-require 'ruby_version_check'
-Signal.trap("INT") { puts; exit }
-
-require 'radiant'
-if ARGV.any? { |arg| %w(--version -v).any? { |flag| arg == flag } }
-  puts "Radiant #{Radiant::Version}"
-  exit 0
+options = OptionParser.new do |parser|
+  parser.banner = "Usage: radiant new SITE_DIRECTORY"
+  parser.on("-v", "--version") { puts "Radiant #{Radiant::Version}"; exit }
+  parser.on("-h", "--help") { puts parser; exit }
 end
 
-app_path = ARGV.first
-
-require 'rails_generator'
-require 'rails_generator/scripts/generate'
-
-class Rails::Generator::Base
-
-  def self.use_application_sources!
-    reset_sources
-    sources << Rails::Generator::PathSource.new(:builtin, "#{File.dirname(__FILE__)}/../lib/generators")
+begin
+  options.parse!
+  unless ARGV.size == 2 && ARGV.first == "new" && !ARGV.last.empty?
+    raise OptionParser::InvalidArgument, "expected new SITE_DIRECTORY"
   end
 
-  def add_general_options!(opt)
-    opt.separator ''
-    opt.separator 'Radiant Info:'
-    opt.on('-v', '--version', 'Show the Radiant version number and quit.')
-    opt.on('-h', '--help', 'Show this help message and quit.') { |v| options[:help] = v }
+  destination = File.expand_path(ARGV.last)
+  Dir.mkdir(destination)
 
-    opt.separator ''
-    opt.separator 'General Options:'
+  Dir.chdir(RADIANT_ROOT) do
+    Dir[
+      "app/**/*", "lib/**/*", "public/**/*", "public/.htaccess",
+      "bin/{importmap,rails,rake}", "config.ru", "Rakefile",
+      "config/{application,boot,environment,importmap,routes}.rb",
+      "config/{environments,initializers,locales}/**/*", "config/storage.yml",
+      "db/migrate/*.rb", "db/{schema,seeds}.rb"
+    ].each do |path|
+      next if path.start_with?("public/assets/", "public/stylesheets/admin/", "public/tmp/")
+      next unless File.file?(path) && !File.symlink?(path)
 
-    opt.on('-p', '--pretend', 'Run but do not make any changes.') { |v| options[:pretend] = v }
-    opt.on('-f', '--force', 'Overwrite files that already exist.') { options[:collision] = :force }
-    opt.on('-s', '--skip', 'Skip files that already exist.') { options[:collision] = :skip }
-    opt.on('-q', '--quiet', 'Suppress normal output.') { |v| options[:quiet] = v }
-    opt.on('-t', '--backtrace', 'Debugging: show backtrace on errors.') { |v| options[:backtrace] = v }
-    opt.on('-c', '--svn', 'Modify files with subversion. (Note: svn must be in path)') do
-      options[:svn] = `svn status`.inject({}) do |opt, e|
-        opt[e.chomp[7..-1]] = true
-        opt
-      end
+      target = File.join(destination, path)
+      FileUtils.mkdir_p(File.dirname(target))
+      FileUtils.cp(path, target, preserve: true)
     end
+    FileUtils.cp("config/database.sqlite.yml", File.join(destination, "config/database.yml"))
   end
 
-end
+  File.write(File.join(destination, "Gemfile"), <<~GEMFILE)
+    source "https://rubygems.org"
 
-Rails::Generator::Base.use_application_sources!
-Rails::Generator::Scripts::Generate.new.run(ARGV, :generator => 'instance')
+    gem "radiant", "#{Radiant::Version}", require: false
+    gem "sqlite3"
+    gem "puma"
+  GEMFILE
+
+  File.write(File.join(destination, ".gitignore"), <<~IGNORE)
+    /.bundle/
+    /log/
+    /tmp/
+    /storage/
+    /db/*.db*
+    /public/assets/
+    /config/master.key
+  IGNORE
+
+  puts "Created Radiant site at #{destination}"
+rescue OptionParser::ParseError => error
+  abort "#{error.message}\n#{options}"
+rescue Errno::EEXIST
+  abort "Destination already exists: #{destination}"
+rescue SystemCallError => error
+  abort "Could not generate Radiant site: #{error.message}"
+end
