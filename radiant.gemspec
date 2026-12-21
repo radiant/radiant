@@ -21,7 +21,7 @@ Gem::Specification.new do |s|
     # Keep site-specific configuration and database files out of release gems.
     files = Dir[
       "{app,lib,public}/**/*", "public/.htaccess",
-      "bin/{importmap,rails,rake}",
+      "bin/{importmap,radiant,rails,rake}",
       "config/{application,boot,environment,importmap,preinitializer,routes}.rb",
       "config/environments/{development,production,test}.rb",
       "config/initializers/{rails_patch,string_extensions,tmp}.rb",
@@ -36,6 +36,8 @@ Gem::Specification.new do |s|
     end
     files.select { |file| File.file?(file) && !File.symlink?(file) }
   end
+  s.bindir = "bin"
+  s.executables = ["radiant"]
   s.require_paths = ["lib"]
 
   # Runtime dependencies, also used by the Gemfile through `gemspec`. The
