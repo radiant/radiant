@@ -7,7 +7,6 @@ class Admin::ResourceController < ApplicationController
   before_action :never_cache
   before_action :load_models, :only => :index
   before_action :load_model, :only => [:new, :create, :edit, :update, :remove, :destroy]
-  after_action :clear_model_cache, :only => [:create, :update, :destroy]
 
   cattr_reader :paginated
   cattr_accessor :default_per_page, :will_paginate_options
@@ -216,12 +215,6 @@ class Admin::ResourceController < ApplicationController
 
     def announce_update_conflict
       flash.now[:error] =  t("resource_controller.update_conflict", :humanized_model_name => humanized_model_name)  
-    end
-
-    def clear_model_cache
-      Radiant::Cache.clear
-    rescue LoadError, NameError
-      # rack/cache not available or Radiant::Cache not defined - skip
     end
 
     def format_symbol
