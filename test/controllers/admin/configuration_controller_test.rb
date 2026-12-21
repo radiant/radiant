@@ -19,6 +19,16 @@ class Admin::ConfigurationControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "edit offers the child page order as a choice" do
+    get edit_admin_configuration_path
+    assert_select "select[name='config[defaults.page.child_order]']" do
+      assert_select "option", 3
+      assert_select "option[value=position]"
+      assert_select "option[value=published_at]"
+      assert_select "option[value=title]"
+    end
+  end
+
   test "edit denied for non-admin" do
     logout
     login_as :existing

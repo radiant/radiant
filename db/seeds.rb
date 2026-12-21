@@ -1,5 +1,6 @@
 # Keep existing accounts and settings when seeds are run again.
 ActiveRecord::Base.transaction do
+  fresh_site = !User.exists? && !Page.exists? && !Radiant::Config.exists?
   author = User.find_by(admin: true) || User.first
   unless author
     password = ENV.fetch("RADIANT_ADMIN_PASSWORD", "radiant")
@@ -25,6 +26,12 @@ ActiveRecord::Base.transaction do
     "default_locale"         => "en",
   }.each do |key, value|
     Radiant::Config.find_or_create_by!(key: key) { |config| config[:value] = value.to_s }
+  end
+
+  if fresh_site
+    Radiant::Config.find_or_create_by!(key: "defaults.page.child_order") do |config|
+      config[:value] = "position"
+    end
   end
 
   # Create root page

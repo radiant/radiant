@@ -16,7 +16,7 @@ module Admin::ConfigurationHelper
       value = setting.checked? ? t('yes') : t('no')
       html << content_tag(:span, value, :id => domkey, :class => "#{value} #{options[:class]}")
     else
-      value = setting.selected_value || setting.value
+      value = setting.selected_value || config_display_value(setting)
       html << content_tag(:span, value, :id => domkey, :class => options[:class])
     end
     html << content_tag(:span, " #{t("units.#{setting.units}")}", :class => 'units') if setting.units
@@ -46,7 +46,7 @@ module Admin::ConfigurationHelper
     name = "config[#{key}]"
     title = +t("config.#{key}").titlecase
     title << content_tag(:span, " (#{t("units.#{setting.units}")})", :class => 'units') if setting.units
-    value = params[key.to_sym].nil? ? setting.value : params[key.to_sym]
+    value = params[key.to_sym].nil? ? config_display_value(setting) : params[key.to_sym]
     html = +""
     if setting.boolean?
       html << hidden_field_tag(name, 0)
@@ -71,6 +71,13 @@ module Admin::ConfigurationHelper
     @config[key] ||= Radiant::Config.find_or_create_by(key: key)
   end
   
+  def config_display_value(setting)
+    return Page.child_order if setting.key == "defaults.page.child_order"
+
+    setting.value
+  end
+  private :config_display_value
+
   def definition_for(key)
     if setting = setting_for(key)
       setting.definition

@@ -10,7 +10,16 @@ class Page < ActiveRecord::Base
   before_save :update_virtual, :update_status, :set_allowed_children_cache
 
   # Associations
-  acts_as_tree order: 'virtual DESC, title ASC'
+  # Children are kept in their manual order. This also decides which child
+  # gets the first chance to claim a URL in find_by_path.
+  acts_as_tree order: :position
+  # Manual order among siblings. New pages go last; moving a page to
+  # another parent puts it last there unless a position is given.
+  positioned on: :parent
+
+  # The orders a site can choose for listing children, through the
+  # defaults.page.child_order setting.
+  CHILD_ORDERS = %w[position published_at title].freeze
   has_many :parts, -> { order(:id) }, class_name: 'PagePart', dependent: :destroy
   accepts_nested_attributes_for :parts, allow_destroy: true
   has_many :fields, -> { order(:id) }, class_name: 'PageField', dependent: :destroy
@@ -45,6 +54,11 @@ class Page < ActiveRecord::Base
 
   def layout
     super || (parent.layout if parent?)
+  end
+
+  # The admin tree can use a configured order. URL lookup uses position.
+  def listed_children
+    children.reorder(self.class.admin_child_order, :id)
   end
 
   def description
@@ -224,6 +238,21 @@ class Page < ActiveRecord::Base
 
   class << self
 
+    def child_order
+      configured_child_order || "published_at"
+    end
+
+    # The position migration backfills the old admin tree order.
+    def admin_child_order
+      configured_child_order || "position"
+    end
+
+    def configured_child_order
+      order = Radiant::Config["defaults.page.child_order"].to_s.strip
+      order if CHILD_ORDERS.include?(order)
+    end
+    private :configured_child_order
+
     def root
       find_by_parent_id(nil)
     end
@@ -271,7 +300,7 @@ class Page < ActiveRecord::Base
           begin
             p.constantize
           rescue NameError, LoadError
-            eval(%Q{class #{p} < Page; acts_as_tree; def self.missing?; true end end}, TOPLEVEL_BINDING)
+            eval(%Q{class #{p} < Page; acts_as_tree order: :position; def self.missing?; true end end}, TOPLEVEL_BINDING)
           end
         end
       end

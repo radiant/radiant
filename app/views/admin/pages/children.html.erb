@@ -1,3 +1,4 @@
-<% models.each do |child| %>
-  <%= render_node child, :expand => 1, :level => @level + 1 %>
+<% children = models.to_a %>
+<% children.each_with_index do |child, i| %>
+  <%= render_node child, :expand => 1, :level => @level + 1, :first => i.zero?, :last => i == children.size - 1 %>
 <% end %>

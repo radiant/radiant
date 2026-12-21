@@ -95,7 +95,11 @@ module StandardTags
   desc %{
     Cycles through each of the children. Inside this tag all page attribute tags
     are mapped to the current child page.
-    
+
+    Without @by@, children are listed in the order set by the
+    @defaults.page.child_order@ setting. New sites start with manual @position@.
+    Sites without a stored setting use @published_at@.
+
     Supply @paginated="true"@ to paginate the displayed list. will_paginate view helper
     options can also be specified, including @per_page@, @previous_label@, @next_label@,
     @class@, @separator@, @inner_window@ and @outer_window@.
@@ -103,7 +107,7 @@ module StandardTags
     *Usage:*
     
     <pre><code><r:children:each [offset="number"] [limit="number"]
-     [by="published_at|updated_at|created_at|slug|title|keywords|description"]
+     [by="position|published_at|updated_at|created_at|slug|title|keywords|description"]
      [order="asc|desc"] 
      [status="draft|reviewed|published|hidden|all"]
      [paginated="true"]
@@ -131,6 +135,39 @@ module StandardTags
   tag 'pagination' do |tag|
     if tag.locals.paginated_list
       will_paginate(tag.locals.paginated_list, will_paginate_options(tag))
+    end
+  end
+
+  desc %{
+    Sets the page context to the current page's next sibling, in the same order
+    as @<r:children:each>@: the @defaults.page.child_order@ setting unless @by@
+    is given. Renders nothing if there is no next sibling. Like
+    @<r:children:each>@, it skips virtual pages and, on the live site, pages
+    that are not published; @status@ works as it does there.
+
+    *Usage:*
+
+    <pre><code><r:next [by="position|published_at|title|..."] [status="..."]><r:link /></r:next></code></pre>
+  }
+  tag 'next' do |tag|
+    if sibling = find_sibling(tag, :next)
+      tag.locals.page = sibling
+      tag.expand
+    end
+  end
+
+  desc %{
+    Sets the page context to the current page's previous sibling, in the same
+    order as @<r:children:each>@. Takes the same attributes as @<r:next>@.
+
+    *Usage:*
+
+    <pre><code><r:previous [by="position|published_at|title|..."] [status="..."]><r:link /></r:previous></code></pre>
+  }
+  tag 'previous' do |tag|
+    if sibling = find_sibling(tag, :previous)
+      tag.locals.page = sibling
+      tag.expand
     end
   end
 
@@ -1407,7 +1444,7 @@ module StandardTags
       result.flatten.join('')
     end
     
-    def children_find_options(tag)
+    def children_find_options(tag, default_by: Page.child_order)
       attr = tag.attr.symbolize_keys
 
       options = {}
@@ -1422,7 +1459,7 @@ module StandardTags
         end
       end
 
-      by = (attr[:by] || 'published_at').strip
+      by = (attr[:by] || default_by).strip
       order = (attr[:order] || 'asc').strip
       order_string = ''
       if self.attributes.keys.include?(by)
@@ -1456,8 +1493,36 @@ module StandardTags
       apply_find_options(Page, aggregate_children(tag)).count
     end
 
-    def aggregate_children(tag)
+    # The sibling just after (or before) the current page in the order
+    # children:each would list them. `by` is checked against the page's
+    # columns by children_find_options before it reaches the query, and
+    # pages that share a value are told apart by id, so none are skipped.
+    def find_sibling(tag, direction)
+      page = tag.locals.page
+      parent = page.parent
+      return unless parent
+
       options = children_find_options(tag)
+      by = options[:order].split.first
+      value = page[by]
+      return if value.nil?
+
+      table = Page.arel_table
+      column, id = table[by], table[:id]
+      if direction == :next
+        after = column.gt(value).or(column.eq(value).and(id.gt(page.id)))
+        order = [column.asc, id.asc]
+      else
+        after = column.lt(value).or(column.eq(value).and(id.lt(page.id)))
+        order = [column.desc, id.desc]
+      end
+      parent.children.where(options[:conditions]).where(after).reorder(order).first
+    end
+
+    # Aggregated children come from several parents, so a manual position
+    # means nothing across them; they keep published_at as their default.
+    def aggregate_children(tag)
+      options = children_find_options(tag, default_by: 'published_at')
       parent_ids = tag.locals.parent_ids
     
       conditions = options[:conditions]

@@ -51,6 +51,7 @@ Gem::Specification.new do |s|
   s.add_dependency "bcrypt",          "~> 3.1"
   s.add_dependency "radius",          "~> 0.7"
   s.add_dependency "acts_as_tree"
+  s.add_dependency "positioning",     "~> 0.5.1"
   s.add_dependency "RedCloth"
   s.add_dependency "will_paginate" # TODO: Remove after replacing with built-in pagination
   # Radiant::AdminUI and Radiant::ResourceResponses use OpenStruct, which
