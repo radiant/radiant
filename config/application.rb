@@ -31,8 +31,7 @@ module Radiant
         autoloader.ignore(
           Rails.root.join("lib/generators"),
           Rails.root.join("lib/plugins"),
-          Rails.root.join("lib/radiant/cache.rb"),
-          Rails.root.join("lib/radiant/pagination/link_renderer.rb")
+          Rails.root.join("lib/radiant/cache.rb")
         )
       end
     end
