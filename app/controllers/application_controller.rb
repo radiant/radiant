@@ -7,7 +7,7 @@ class ApplicationController < ActionController::Base
 
   before_action :set_current_user
   before_action :set_timezone
-  before_action :set_user_locale
+  around_action :with_user_locale
   before_action :set_javascripts_and_stylesheets
   before_action :set_standard_body_style, :only => [:new, :edit, :update, :create]
 
@@ -56,8 +56,13 @@ class ApplicationController < ActionController::Base
       UserActionObserver.instance.current_user = current_user
     end
 
-    def set_user_locale
-      I18n.locale = current_user && !current_user.locale.blank? ? current_user.locale : Radiant::Config['default_locale']
+    def with_user_locale(&action)
+      locale = current_user&.locale.presence ||
+        Radiant::Config['defaults.locale'].presence ||
+        Radiant::Config['default_locale'].presence ||
+        :en
+
+      I18n.with_locale(locale, &action)
     end
 
     def set_timezone

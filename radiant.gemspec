@@ -41,6 +41,7 @@ Gem::Specification.new do |s|
   # Runtime dependencies, also used by the Gemfile through `gemspec`. The
   # database adapter and web server are left to each site.
   s.add_dependency "rails",           "~> 8.0"
+  s.add_dependency "rails-i18n",      "~> 8.0"
   s.add_dependency "propshaft"
   s.add_dependency "importmap-rails"
   s.add_dependency "turbo-rails"
