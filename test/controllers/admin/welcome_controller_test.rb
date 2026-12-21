@@ -19,7 +19,7 @@ class Admin::WelcomeControllerTest < ActionDispatch::IntegrationTest
 
   test "login with invalid credentials shows error" do
     post login_post_path, params: {username_or_email: "existing", password: "wrong"}
-    assert_response :success
+    assert_response :unprocessable_entity
     assert flash[:error].present?
   end
 

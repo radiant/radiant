@@ -13,7 +13,7 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
 
   test "login with invalid credentials" do
     post login_post_path, params: {username_or_email: "existing", password: "wrong"}
-    assert_response :success
+    assert_response :unprocessable_entity, "an error status, so Turbo shows the form with the message"
     assert flash[:error].present?
   end
 
