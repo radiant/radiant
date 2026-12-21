@@ -8,6 +8,11 @@ require "active_job/railtie"
 require "active_storage/engine"
 require "rails/test_unit/railtie"
 
+# Loaded before the gems, so that extension gems can include
+# Radiant::Extension when Bundler loads them. Not autoloaded, so the list of
+# extensions it keeps survives code reloading in development.
+require_relative "../lib/radiant/extension"
+
 Bundler.require(*Rails.groups)
 
 require_relative "../lib/radiant"
@@ -29,10 +34,25 @@ module Radiant
           "admin_ui" => "AdminUI"
         )
         autoloader.ignore(
+          Rails.root.join("lib/radiant/extension.rb"),
           Rails.root.join("lib/generators"),
           Rails.root.join("lib/plugins"),
           Rails.root.join("lib/radiant/cache.rb")
         )
+      end
+    end
+
+    # Add each extension's admin navigation, once AdminUI is available, and
+    # again after each code reload in development, which rebuilds AdminUI.
+    config.to_prepare do
+      Radiant::Extension.activate_extensions
+    end
+
+    # Match CMS pages after the host and extension routes.
+    initializer "radiant.page_route" do |app|
+      app.routes.append do
+        get "*url", to: "site#show_page",
+                    constraints: ->(request) { !request.path.start_with?("#{ActiveStorage.routes_prefix}/") }
       end
     end
 

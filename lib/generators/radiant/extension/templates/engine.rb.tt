@@ -1,6 +1,8 @@
 module Radiant
   module <%= module_name %>
-    class Engine < Radiant::Extension
+    class Engine < Rails::Engine
+      include Radiant::Extension
+
       extension_name "<%= class_name.titleize %>"
       description    "A Radiant CMS extension"
       version        "0.1.0"
