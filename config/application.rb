@@ -15,6 +15,14 @@ require_relative "../lib/radiant/extension"
 
 Bundler.require(*Rails.groups)
 
+# Radiant's own dependencies, from radiant.gemspec. Bundler.require only
+# loads the gems a Gemfile names, so a site or extension that depends on the
+# radiant gem wouldn't load these otherwise.
+%w[
+  propshaft importmap-rails turbo-rails stimulus-rails bcrypt
+  radius acts_as_tree RedCloth will_paginate
+].each { |name| require name }
+
 require_relative "../lib/radiant"
 
 module Radiant
