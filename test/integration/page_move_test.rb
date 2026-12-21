@@ -27,6 +27,10 @@ class PageMoveTest < ActionDispatch::IntegrationTest
   end
 
   test "moving a page under another page puts it last there, with its branch" do
+    old_url = pages(:child).url
+    get old_url
+    assert_response :ok
+
     move :child, parent_id: pages(:news).id
     assert_response :ok
     assert_equal "Child was moved. Its address is now /news/child/", response.body
@@ -35,6 +39,10 @@ class PageMoveTest < ActionDispatch::IntegrationTest
     assert_equal %w[child-2 child-3], children(:parent)
     assert_equal pages(:child).id, pages(:grandchild).reload.parent_id
     assert_equal "/news/child/grandchild/great-grandchild/", pages(:great_grandchild).reload.url
+    get old_url
+    assert_response :not_found
+    get "/news/child/"
+    assert_response :ok
   end
 
   test "the new parent and the pages above it are opened in the tree" do

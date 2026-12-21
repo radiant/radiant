@@ -62,7 +62,6 @@ class Admin::PagesController < Admin::ResourceController
 
     return respond_to_position(status, error: error) if error
 
-    clear_model_cache
     if parent
       expand_rows(parent)
       respond_to_position(status, notice: t("text.pages.moved", title: page.title, url: page.url))
@@ -130,7 +129,7 @@ class Admin::PagesController < Admin::ResourceController
       siblings = Page.where(parent_id: parent.id).where.not(id: page.id)
       placing = params[:before].present? || params[:after].present? || params[:position].present?
       return(moving || params[:parent_id].present? ? :unchanged : nil) unless placing
-      return if Page.child_order != "position"
+      return if Page.admin_child_order != "position"
       if (id = params[:before].presence || params[:after].presence)
         sibling = siblings.find_by(id: id) or return
         return params[:before].present? ? { before: sibling } : { after: sibling }

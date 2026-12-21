@@ -2,6 +2,7 @@ require "test_helper"
 
 class SiblingTagsTest < ActiveSupport::TestCase
   setup do
+    Radiant::Config.find_or_initialize_by(key: "defaults.page.child_order").update!(value: "position")
     # Under :parent the orders differ:
     #   position:     child-3, child, child-2
     #   published_at: child-2, child-3, child

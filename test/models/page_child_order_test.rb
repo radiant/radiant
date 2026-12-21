@@ -2,6 +2,7 @@ require "test_helper"
 
 class PageChildOrderTest < ActiveSupport::TestCase
   setup do
+    set_child_order "position"
     @parent = prepare_page_for_render(:parent)
     # Manual order differs from both title order and date order:
     #   position:     child-3, child, child-2
@@ -30,22 +31,38 @@ class PageChildOrderTest < ActiveSupport::TestCase
     @parent.render_part(:body).split
   end
 
-  test "child order is position when the setting is missing" do
+  test "an unconfigured site retains publication order after reseeding" do
     Radiant::Config.where(key: "defaults.page.child_order").delete_all
     Radiant::Config.initialize_cache
-    assert_equal "position", Page.child_order
-  end
-
-  test "child order follows the setting" do
-    set_child_order "published_at"
+    capture_io { Rails.application.load_seed }
+    assert_nil Radiant::Config["defaults.page.child_order"]
     assert_equal "published_at", Page.child_order
+    assert_equal "position", Page.admin_child_order
+    assert_equal %w[child-2 child-3 child], slugs("<r:children:each><r:slug /> </r:children:each>")
   end
 
-  test "child order falls back to position for an unknown value" do
+  test "reseed preserves the explicit child order on an existing site" do
+    set_child_order "title"
+    capture_io { Rails.application.load_seed }
+    assert_equal "title", Page.child_order
+    assert_equal "title", Page.admin_child_order
+  end
+
+  test "fresh install seeds manual order" do
+    Page.delete_all
+    User.delete_all
+    Radiant::Config.delete_all
+    capture_io { Rails.application.load_seed }
+
+    assert_equal "position", Page.child_order
+    assert_equal "/", Page.root.slug
+  end
+
+  test "child order falls back to publication order for an unknown value" do
     set_child_order "title"
     Radiant::Config.where(key: "defaults.page.child_order").update_all(value: "legacy")
     Radiant::Config.initialize_cache
-    assert_equal "position", Page.child_order
+    assert_equal "published_at", Page.child_order
   end
 
   test "children:each lists children by position by default" do

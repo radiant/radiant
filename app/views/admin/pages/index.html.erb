@@ -9,7 +9,7 @@
          data-tree-expand-image-value="<%= image_path('admin/expand.png') %>"
          data-tree-collapse-image-value="<%= image_path('admin/collapse.png') %>"
          data-reorder-url-value="<%= position_admin_page_path('ID') %>"
-         data-reorder-ordered-value="<%= Page.child_order == "position" %>"
+         data-reorder-ordered-value="<%= Page.admin_child_order == "position" %>"
          data-action="click->tree#toggle keydown->tree#keydown dragstart->reorder#start dragover->reorder#over drop->reorder#drop dragend->reorder#end submit->reorder#submit">
     <thead>
       <tr>

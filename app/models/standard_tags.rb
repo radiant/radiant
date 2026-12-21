@@ -97,8 +97,8 @@ module StandardTags
     are mapped to the current child page.
 
     Without @by@, children are listed in the order set by the
-    @defaults.page.child_order@ setting: their manual @position@ unless the
-    site has chosen @published_at@ or @title@.
+    @defaults.page.child_order@ setting. New sites start with manual @position@.
+    Sites without a stored setting use @published_at@.
 
     Supply @paginated="true"@ to paginate the displayed list. will_paginate view helper
     options can also be specified, including @per_page@, @previous_label@, @next_label@,

@@ -65,7 +65,7 @@ module Admin::NodeHelper
   # are listed by position.
   def reorderable?(level, simple)
     return false unless movable?(level, simple)
-    @position_order = (Page.child_order == "position") if @position_order.nil?
+    @position_order = (Page.admin_child_order == "position") if @position_order.nil?
     @position_order
   end
 

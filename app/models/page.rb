@@ -56,10 +56,9 @@ class Page < ActiveRecord::Base
     super || (parent.layout if parent?)
   end
 
-  # Children in the order the site lists them (see Page.child_order), for
-  # the admin tree. URL lookup uses children, which is always by position.
+  # The admin tree can use a configured order. URL lookup uses position.
   def listed_children
-    children.reorder(self.class.child_order, :id)
+    children.reorder(self.class.admin_child_order, :id)
   end
 
   def description
@@ -239,13 +238,20 @@ class Page < ActiveRecord::Base
 
   class << self
 
-    # The column children are listed by when no `by` is given: the
-    # defaults.page.child_order setting, or position if it is unset or
-    # not one of CHILD_ORDERS.
     def child_order
-      order = Radiant::Config['defaults.page.child_order'].to_s.strip
-      CHILD_ORDERS.include?(order) ? order : 'position'
+      configured_child_order || "published_at"
     end
+
+    # The position migration backfills the old admin tree order.
+    def admin_child_order
+      configured_child_order || "position"
+    end
+
+    def configured_child_order
+      order = Radiant::Config["defaults.page.child_order"].to_s.strip
+      order if CHILD_ORDERS.include?(order)
+    end
+    private :configured_child_order
 
     def root
       find_by_parent_id(nil)
