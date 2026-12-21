@@ -92,11 +92,12 @@ module ApplicationHelper
       name = updated_by ? updated_by.name : nil
       time = (model.updated_at || model.created_at)
       if name or time
-        html = %{<p class="updated_line">#{t('timestamp.last_updated')} } 
-        html << %{#{t('timestamp.by')} <strong>#{name}</strong> } if name
-        html << %{#{t('timestamp.at')} #{timestamp(time)}} if time
-        html << %{</p>}
-        html.html_safe
+        # The name is the user's own, so it's escaped: anyone signed in can
+        # change theirs, and others see it here.
+        parts = ["#{t('timestamp.last_updated')} "]
+        parts << safe_join([t('timestamp.by'), " ", content_tag(:strong, name), " "]) if name
+        parts << "#{t('timestamp.at')} #{timestamp(time)}" if time
+        content_tag(:p, safe_join(parts), class: "updated_line")
       end
     end
   end
