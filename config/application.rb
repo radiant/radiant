@@ -20,7 +20,7 @@ Bundler.require(*Rails.groups)
 # radiant gem wouldn't load these otherwise.
 %w[
   propshaft importmap-rails turbo-rails stimulus-rails bcrypt
-  radius acts_as_tree RedCloth will_paginate
+  radius acts_as_tree RedCloth will_paginate rails-i18n
 ].each { |name| require name }
 
 require_relative "../lib/radiant"
@@ -30,6 +30,7 @@ module Radiant
     config.load_defaults 8.0
 
     config.time_zone = "UTC"
+    config.i18n.fallbacks = [:en]
 
     # Autoload lib directory
     config.autoload_paths << Rails.root.join("lib")

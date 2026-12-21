@@ -21,6 +21,43 @@ class PageManagementTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "renders a localized publish date and falls back for Radiant timestamps" do
+    Radiant::Config["defaults.locale"] = "fr"
+
+    get edit_admin_page_path(pages(:home))
+
+    assert_response :success
+    assert_select 'input[name="page[published_at]"][value="1 janvier 2006"]'
+    assert_select ".updated_line", /Last Updated at 12:00 AM on janvier 01, 2006/
+  end
+
+  test "prefers the user language, then the saved default, legacy default, and English" do
+    page_path = edit_admin_page_path(pages(:first))
+    user = users(:existing)
+
+    Radiant::Config["defaults.locale"] = "fr"
+    Radiant::Config["default_locale"] = "de"
+    user.update!(locale: "es")
+    get page_path
+    assert_response :success
+    assert_select 'input[name="page[published_at]"][value="1 de enero de 2006"]'
+
+    user.update!(locale: "")
+    get page_path
+    assert_response :success
+    assert_select 'input[name="page[published_at]"][value="1 janvier 2006"]'
+
+    Radiant::Config["defaults.locale"] = ""
+    get page_path
+    assert_response :success
+    assert_select 'input[name="page[published_at]"][value=" 1. Januar 2006"]'
+
+    Radiant::Config["default_locale"] = ""
+    get page_path
+    assert_response :success
+    assert_select 'input[name="page[published_at]"][value="January  1, 2006"]'
+  end
+
   test "delete page" do
     page = Page.create!(title: "Removable", slug: "removable", breadcrumb: "Removable", status_id: 1, parent: pages(:home))
     assert_difference "Page.count", -1 do
