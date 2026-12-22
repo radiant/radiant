@@ -99,6 +99,10 @@ class PageReorderTest < ActionDispatch::IntegrationTest
     assert_empty css_select("tr#page_#{pages(:home).id} button.move")
     rows = %i[child child_2 child_3].map { css_select("tr#page_#{pages(_1).id}").first }
     assert_equal ["true"] * 3, rows.map { _1.at_css(".page-drag-handle")["draggable"] }
+    rows.each do |row|
+      assert row.at_css("td.name .page-drag-handle + a img")
+      assert_empty row.css("td.actions button.move")
+    end
     assert_equal [@parent.id.to_s] * 3, rows.map { _1["data-parent-id"] }
     disabled = %i[child child_2 child_3].map do |page|
       %w[up down].map { css_select("tr#page_#{pages(page).id} form.move_#{_1} button").first.key?("disabled") }

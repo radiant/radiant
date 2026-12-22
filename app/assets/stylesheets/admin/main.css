@@ -616,9 +616,8 @@ table.index td.name a:hover { color: #0066cc; text-decoration: underline; }
 table.index td.actions { font-size: 85%; white-space: nowrap; position: relative; }
 
 /* Moving and reordering pages (#471) */
-table.index#pages td.actions form.move_up,
-table.index#pages td.actions form.move_down { display: inline; margin: 0; }
-table.index#pages td.actions button.move {
+table.index#pages .page-keyboard-reorder form { display: inline; margin: 0; }
+table.index#pages .page-keyboard-reorder button.move {
   font: inherit;
   min-width: 24px;
   min-height: 24px;
@@ -630,17 +629,21 @@ table.index#pages td.actions button.move {
   color: #333;
   cursor: pointer;
 }
-table.index#pages td.actions button.move:hover:not([disabled]) { border-color: #0066cc; color: #0066cc; }
-table.index#pages td.actions button.move:focus-visible { outline: 2px solid #0066cc; outline-offset: 1px; }
-table.index#pages td.actions button.move[disabled] { color: #c3ccd2; cursor: default; }
+table.index#pages .page-keyboard-reorder button.move:hover:not([disabled]) { border-color: #0066cc; color: #0066cc; }
+table.index#pages .page-keyboard-reorder button.move:focus-visible { outline: 2px solid #0066cc; outline-offset: 1px; }
+table.index#pages .page-keyboard-reorder button.move[disabled] { color: #c3ccd2; cursor: default; }
+table.index#pages .page-keyboard-reorder { display: inline-block; }
+table.index#pages .page-keyboard-reorder:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .page-drag-instructions { margin: 0; padding: 10px 14px; background: #fff; color: #333; }
 table.index#pages .page-drag-handle {
   display: inline-block;
-  margin-inline-start: 0.35em;
-  padding: 0.1em 0.35em;
-  border: 1px solid #a4afb7;
-  border-radius: 3px;
-  background: #fff;
+  padding: 3px 4px;
   color: #3b4b59;
   font-size: 1rem;
   line-height: 1;
