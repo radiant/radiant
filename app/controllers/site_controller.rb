@@ -24,7 +24,7 @@ class SiteController < ApplicationController
       set_cache_control
       self.response_body = response.body
     else
-      render :template => 'site/not_found', :status => 404
+      render :template => 'site/not_found', :formats => [:html], :status => 404
     end
   rescue Page::MissingRootPageError
     redirect_to welcome_url

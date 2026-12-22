@@ -78,4 +78,23 @@ class PageServingTest < ActionDispatch::IntegrationTest
     get "/nonexistent-page-that-does-not-exist"
     assert_response :not_found
   end
+
+  test "serves a page with a file ending in its address" do
+    page = pages(:first)
+    page.update!(slug: "notes.txt")
+    get "/notes.txt"
+    assert_response :success
+    get "/notes"
+    assert_response :not_found
+  end
+
+  test "returns the 404 page for a missing file, whatever kind the browser asks for" do
+    FileNotFoundPage.destroy_all
+    { "/missing.css" => "text/css,*/*;q=0.1", "/missing.png" => "image/avif,image/webp,*/*;q=0.8", "/missing.json" => "application/json",
+      "/missing" => "image/png" }.each do |path, accept|
+      get path, headers: { "Accept" => accept }
+      assert_response :not_found
+      assert_equal "text/html", response.media_type
+    end
+  end
 end
