@@ -94,10 +94,15 @@ class PageReorderTest < ActionDispatch::IntegrationTest
     assert_equal "/admin/pages/ID/position", css_select("table#pages").first["data-reorder-url-value"]
     assert_includes css_select("table#pages").first["data-controller"], "reorder"
     assert_equal "true", css_select("table#pages").first["data-reorder-ordered-value"]
-    assert_nil css_select("tr#page_#{pages(:home).id}").first["draggable"], "the homepage doesn't move"
+    assert_empty css_select("tr#page_#{pages(:home).id} .page-drag-handle"), "the homepage doesn't move"
+    assert_empty css_select("#page-drag-instructions")
     assert_empty css_select("tr#page_#{pages(:home).id} button.move")
     rows = %i[child child_2 child_3].map { css_select("tr#page_#{pages(_1).id}").first }
-    assert_equal ["true"] * 3, rows.map { _1["draggable"] }
+    assert_equal ["true"] * 3, rows.map { _1.at_css(".page-drag-handle")["draggable"] }
+    rows.each do |row|
+      assert row.at_css("td.name .page-drag-handle + a img")
+      assert_empty row.css("td.actions button.move")
+    end
     assert_equal [@parent.id.to_s] * 3, rows.map { _1["data-parent-id"] }
     disabled = %i[child child_2 child_3].map do |page|
       %w[up down].map { css_select("tr#page_#{pages(page).id} form.move_#{_1} button").first.key?("disabled") }
@@ -108,9 +113,10 @@ class PageReorderTest < ActionDispatch::IntegrationTest
     assert_equal "up", css_select("tr#page_#{pages(:child_2).id} form.move_up input[name=position]").first["value"]
   end
 
-  test "fetched children get the same buttons" do
+  test "fetched children get the same drag handles and buttons" do
     get admin_page_children_path(@parent, format: :js, level: 1), xhr: true
     rows = Rails::Dom::Testing.html_document_fragment.parse("<table>#{response.body}</table>")
+    assert_equal 3, rows.css(".page-drag-handle[draggable=true]").size
     assert_equal [true, false], %w[up down].map { rows.at_css("tr#page_#{pages(:child).id} form.move_#{_1} button").key?("disabled") }
     assert_equal [false, true], %w[up down].map { rows.at_css("tr#page_#{pages(:child_3).id} form.move_#{_1} button").key?("disabled") }
   end
@@ -121,7 +127,8 @@ class PageReorderTest < ActionDispatch::IntegrationTest
     get admin_pages_path
     assert_equal "false", css_select("table#pages").first["data-reorder-ordered-value"]
     assert_empty css_select("button.move")
-    assert_equal "true", css_select("tr#page_#{pages(:child).id}").first["draggable"], "pages can still be moved to another parent"
+    assert_empty css_select("#page-drag-instructions")
+    assert_equal 1, css_select("tr#page_#{pages(:child).id} .page-drag-handle[draggable=true]").size, "pages can still be moved to another parent"
   end
 
   test "the admin layout carries the CSRF token" do

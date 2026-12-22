@@ -69,13 +69,6 @@ module Admin::NodeHelper
     @position_order
   end
 
-  # The link to the page for moving a page to another parent, which works
-  # without dragging.
-  def move_link(page)
-    link_to t("move"), move_admin_page_path(page), class: "action move_to",
-            "aria-label": "#{t("move")}: #{page.title}"
-  end
-
   # Move Up and Move Down buttons, which work without JavaScript; the
   # reorder controller sends them in the background. first and last
   # disable the buttons that would do nothing; nil leaves both enabled.

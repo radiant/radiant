@@ -15,7 +15,7 @@ class PageManagementTest < ActionDispatch::IntegrationTest
     get new_admin_page_child_path(page_id: pages(:home))
     assert_response :success
     assert_select 'form[data-controller~="page-editor"]' do
-      assert_select '#page_title[data-action="input->page-editor#updateTitleFields"]'
+      assert_select '#page_title[autofocus][data-action="input->page-editor#updateTitleFields"]'
       assert_select '#page_slug'
       assert_select '#page_breadcrumb'
     end
@@ -35,6 +35,7 @@ class PageManagementTest < ActionDispatch::IntegrationTest
   test "edit existing page" do
     get edit_admin_page_path(pages(:first))
     assert_response :success
+    assert_select '#page_title[autofocus]', count: 0
   end
 
   test "renders a localized publish date and falls back for Radiant timestamps" do
