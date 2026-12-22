@@ -12,30 +12,19 @@ import { Controller } from "@hotwired/stimulus"
 // it before or after that page, under that page's parent. A page can't be
 // dropped into its own branch.
 //
-// Moves among siblings, and the buttons, which are forms that work without
-// JavaScript, are sent in the background so the tree keeps its place: the
-// page moves at once, and goes back if the server refuses. A move to
-// another parent reloads the tree, which opens the new parent and shows the
-// page's new address.
-//
-// Usage:
-//   <table data-controller="tree reorder"
-//          data-reorder-url-value="/admin/pages/ID/position"
-//          data-reorder-ordered-value="true"
-//          data-action="dragstart->reorder#start dragover->reorder#over
-//                       drop->reorder#drop dragend->reorder#end
-//                       submit->reorder#submit">
+// Apply moves immediately, then persist one at a time. If a request fails,
+// undo the speculative moves and replay those still in the queue.
 export default class extends Controller {
-  static values = { url: String, ordered: Boolean }
+  static values = { url: String, ordered: Boolean, error: String, collapseImage: String }
+
+  connect() {
+    this.moves = []
+  }
 
   start(event) {
     const handle = event.target.closest?.(".page-drag-handle")
     if (!handle) return
     const row = handle.closest("tr.page")
-    if (this.pending) {
-      event.preventDefault()
-      return
-    }
     this.dragged = row
     this.branch = this.branchOf(row)
     event.dataTransfer.effectAllowed = "move"
@@ -49,7 +38,7 @@ export default class extends Controller {
     if (!drop) return
     event.preventDefault()
     event.dataTransfer.dropEffect = "move"
-    this.marked = drop.placement === "after" ? this.branchOf(drop.target).at(-1) : drop.target
+    this.marked = drop.placement === "after" ? this.branchOf(drop.target).findLast(row => !row.hidden) : drop.target
     this.marked.classList.add(`drop_${drop.placement}`)
   }
 
@@ -64,73 +53,185 @@ export default class extends Controller {
     const { target, placement } = drop
     const row = this.dragged
     this.end()
-    if (placement === "into") {
-      this.moveTo(row, { parent_id: this.pageId(target) })
-    } else if (target.dataset.parentId !== row.dataset.parentId) {
-      this.moveTo(row, { parent_id: target.dataset.parentId, [placement]: this.pageId(target) })
-    } else {
-      this.move(row, target, placement, { [placement]: this.pageId(target) })
-    }
+    this.enqueue(row, target, placement)
   }
 
   end() {
     this.clearMarker()
-    this.branch?.forEach(r => r.classList.remove("dragging"))
+    this.branch?.forEach(row => row.classList.remove("dragging"))
     this.dragged = this.branch = null
+    queueMicrotask(() => this.refresh())
   }
 
   submit(event) {
     const form = event.target.closest("form[data-reorder-direction]")
     if (!form) return
     event.preventDefault()
-    if (this.pending) return
     const row = form.closest("tr.page")
     const direction = form.dataset.reorderDirection
-    const sibling = direction === "up" ? this.previousSibling(row) : this.nextSibling(row)
+    const siblings = this.siblingsOf(row.dataset.parentId)
+    const index = siblings.indexOf(row)
+    const sibling = direction === "up" ? siblings[index - 1] : siblings[index + 1]
     if (!sibling) return
-    this.move(row, sibling, direction === "up" ? "before" : "after", { position: direction }, direction)
+    this.enqueue(row, sibling, direction === "up" ? "before" : "after")
+    row.querySelector(`form[data-reorder-direction=${direction}] button:not([disabled])`)?.focus()
   }
 
   // private
 
-  // Moves a page under another parent. The server answers with the page's
-  // new address, which the reloaded tree shows.
-  async moveTo(row, params) {
-    this.pending = true
-    this.branchOf(row).forEach(r => r.classList.add("moving"))
-    try {
-      await this.send(row, params)
-      window.location.reload()
-    } catch (error) {
-      this.branchOf(row).forEach(r => r.classList.remove("moving"))
-      window.alert(error.message)
-    } finally {
-      this.pending = false
+  enqueue(row, target, placement) {
+    const parentId = placement === "into" ? this.pageId(target) : target.dataset.parentId
+    const move = { row, target, placement, parentId }
+    move.undo = this.apply(move)
+    this.moves.push(move)
+    if (this.refreshing) this.needsRefresh = true
+    if (this.moves.length === 1) this.persist()
+  }
+
+  async persist() {
+    while (this.moves.length) {
+      const move = this.moves[0]
+      try {
+        await this.send(move.row, move.params)
+        this.moves.shift()
+        this.needsRefresh ||= move.crossParent
+      } catch (error) {
+        this.moves.slice().reverse().forEach(pending => pending.undo())
+        this.moves.shift()
+        this.moves = this.moves.filter(pending => {
+          pending.undo = this.apply(pending)
+          return pending.undo
+        })
+        if (this.dragged) {
+          this.branch.forEach(row => row.classList.remove("dragging"))
+          this.branch = this.branchOf(this.dragged)
+          this.branch.forEach(row => row.classList.add("dragging"))
+          this.clearMarker()
+        }
+        this.showError(error instanceof TypeError ? this.errorValue : error.message)
+        this.needsRefresh = true
+      }
+    }
+    this.refresh()
+  }
+
+  apply(move) {
+    const { row, target, placement, parentId } = move
+    const branch = this.branchOf(row)
+    if (branch.includes(target) || (placement !== "into" && target.dataset.parentId !== parentId)) return
+
+    const oldParentId = row.dataset.parentId
+    move.crossParent = parentId !== oldParentId
+    move.params = { parent_id: parentId }
+    if (placement !== "into") move.params[placement] = this.pageId(target)
+
+    const anchor = branch.at(-1).nextElementSibling
+    const body = row.parentElement
+    const destination = placement === "into" ? target : document.getElementById(`page_${parentId}`)
+    const wasCollapsed = destination.classList.contains("children_hidden")
+    const openDestination = placement === "into" && (wasCollapsed || destination.classList.contains("no_children"))
+    const insertAfter = this.branchOf(target).findLast(child => !branch.includes(child))
+    const destinationRows = openDestination ? this.branchOf(destination).slice(1) : []
+    const expander = openDestination ? destination.querySelector(".expander") : null
+    const previousImage = expander?.getAttribute("src")
+    const hidden = [...branch, ...destinationRows].map(row => [row, row.hidden])
+
+    if (openDestination) {
+      // Use the tree's usual visibility rules for any children already loaded.
+      if (wasCollapsed) {
+        for (const child of destinationRows) {
+          const parent = document.getElementById(`page_${child.dataset.parentId}`)
+          child.hidden = parent !== destination && (parent.hidden || !parent.classList.contains("children_visible"))
+        }
+      }
+      destination.classList.remove("children_hidden", "no_children")
+      destination.classList.add("children_visible")
+      expander?.setAttribute("aria-expanded", "true")
+      expander?.setAttribute("src", this.collapseImageValue)
+    }
+
+    const offset = this.level(destination) + 1 - this.level(row)
+    this.indent(branch, offset)
+    if (placement === "before") target.before(...branch)
+    else insertAfter.after(...branch)
+    row.dataset.parentId = parentId
+    for (const child of branch) {
+      const parent = document.getElementById(`page_${child.dataset.parentId}`)
+      child.hidden = parent.hidden || parent.classList.contains("children_hidden")
+    }
+    this.updateButtons(oldParentId)
+    this.updateButtons(parentId)
+
+    return () => {
+      anchor ? anchor.before(...branch) : body.append(...branch)
+      this.indent(branch, -offset)
+      row.dataset.parentId = oldParentId
+      if (openDestination) {
+        destination.classList.remove("children_visible")
+        destination.classList.add(wasCollapsed ? "children_hidden" : "no_children")
+        expander?.setAttribute("aria-expanded", "false")
+        if (expander) expander.setAttribute("src", previousImage)
+      }
+      hidden.forEach(([row, wasHidden]) => { row.hidden = wasHidden })
+      this.updateButtons(oldParentId)
+      this.updateButtons(parentId)
     }
   }
 
-  async move(row, target, placement, params, refocus) {
-    this.pending = true
-    const branch = this.branchOf(row)
-    const anchor = branch[branch.length - 1].nextElementSibling
-    const parent = row.parentElement
-    if (placement === "before") {
-      target.before(...branch)
-    } else {
-      this.branchOf(target).at(-1).after(...branch)
-    }
-    this.updateButtons(row.dataset.parentId)
-    if (refocus) row.querySelector(`form[data-reorder-direction=${refocus}] button:not([disabled])`)?.focus()
+  indent(branch, offset) {
+    if (!offset) return
+    branch.forEach(row => {
+      const level = this.level(row)
+      row.classList.replace(`level_${level}`, `level_${level + offset}`)
+      const name = row.querySelector("td.name")
+      if (name) name.style.paddingLeft = `${parseInt(name.style.paddingLeft, 10) + offset * 23}px`
+    })
+  }
 
+  // Once the queue drains, refresh server-rendered paths, expanders, and
+  // children that weren't loaded when a cross-parent move was made.
+  async refresh() {
+    if (!this.needsRefresh || this.refreshing || this.dragged || this.moves.length) return
+    this.refreshing = true
+    this.needsRefresh = false
     try {
-      await this.send(row, params)
-    } catch (error) {
-      anchor ? anchor.before(...branch) : parent.append(...branch)
-      this.updateButtons(row.dataset.parentId)
-      window.alert(error.message)
+      const expanded = this.expansionCookie()
+      const response = await fetch(window.location.href, {
+        cache: "no-store",
+        headers: { Accept: "text/html" }
+      })
+      if (!response.ok) throw new Error()
+      const document = new DOMParser().parseFromString(await response.text(), "text/html")
+      const body = document.querySelector("#pages tbody")
+      if (!body) throw new Error()
+      if (this.moves.length || this.dragged || this.needsRefresh || expanded !== this.expansionCookie()) {
+        this.needsRefresh = true
+      } else {
+        this.element.tBodies[0].replaceWith(body)
+      }
+    } catch {
+      this.showError(this.errorValue)
     } finally {
-      this.pending = false
+      this.refreshing = false
     }
+    if (this.needsRefresh) this.refresh()
+  }
+
+  expansionCookie() {
+    return document.cookie.match(/(?:^|;\s*)expanded_rows=([^;]*)/)?.[1]
+  }
+
+  showError(message) {
+    let flash = document.getElementById("error")
+    if (!flash) {
+      flash = document.createElement("div")
+      flash.id = "error"
+      flash.setAttribute("role", "alert")
+      document.getElementById("content").before(flash)
+    }
+    const paragraph = document.createElement("p")
+    paragraph.textContent = message
+    flash.replaceChildren(paragraph)
   }
 
   async send(row, params) {
@@ -142,7 +243,10 @@ export default class extends Controller {
       credentials: "same-origin",
       headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRF-Token": this.csrfToken() }
     })
-    if (!response.ok) throw new Error(await response.text() || response.statusText)
+    if (!response.ok) {
+      const message = response.status === 422 ? await response.text() : ""
+      throw new Error(message || this.errorValue)
+    }
   }
 
   // Where the dragged page would go: { target, placement } with placement
@@ -189,16 +293,6 @@ export default class extends Controller {
 
   siblingsOf(parentId) {
     return [...this.element.querySelectorAll("tr.page")].filter(r => r.dataset.parentId === parentId)
-  }
-
-  previousSibling(row) {
-    const siblings = this.siblingsOf(row.dataset.parentId)
-    return siblings[siblings.indexOf(row) - 1]
-  }
-
-  nextSibling(row) {
-    const siblings = this.siblingsOf(row.dataset.parentId)
-    return siblings[siblings.indexOf(row) + 1]
   }
 
   branchOf(row) {

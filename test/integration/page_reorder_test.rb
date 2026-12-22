@@ -95,7 +95,7 @@ class PageReorderTest < ActionDispatch::IntegrationTest
     assert_includes css_select("table#pages").first["data-controller"], "reorder"
     assert_equal "true", css_select("table#pages").first["data-reorder-ordered-value"]
     assert_empty css_select("tr#page_#{pages(:home).id} .page-drag-handle"), "the homepage doesn't move"
-    assert_includes css_select("#page-drag-instructions").first.text, "edge of a sibling"
+    assert_empty css_select("#page-drag-instructions")
     assert_empty css_select("tr#page_#{pages(:home).id} button.move")
     rows = %i[child child_2 child_3].map { css_select("tr#page_#{pages(_1).id}").first }
     assert_equal ["true"] * 3, rows.map { _1.at_css(".page-drag-handle")["draggable"] }
@@ -127,7 +127,7 @@ class PageReorderTest < ActionDispatch::IntegrationTest
     get admin_pages_path
     assert_equal "false", css_select("table#pages").first["data-reorder-ordered-value"]
     assert_empty css_select("button.move")
-    assert_includes css_select("#page-drag-instructions").first.text, "Sibling reordering is unavailable"
+    assert_empty css_select("#page-drag-instructions")
     assert_equal 1, css_select("tr#page_#{pages(:child).id} .page-drag-handle[draggable=true]").size, "pages can still be moved to another parent"
   end
 

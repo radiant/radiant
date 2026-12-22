@@ -33,8 +33,8 @@ class PageMoveTest < ActionDispatch::IntegrationTest
 
     move :child, parent_id: pages(:news).id
     assert_response :ok
-    assert_equal "Child was moved. Its address is now /news/child/", response.body
-    assert_equal "Child was moved. Its address is now /news/child/", flash[:notice]
+    assert_empty response.body
+    assert_nil flash[:notice]
     assert_equal %w[article article-2 child], children(:news)
     assert_equal %w[child-2 child-3], children(:parent)
     assert_equal pages(:child).id, pages(:grandchild).reload.parent_id
@@ -128,7 +128,7 @@ class PageMoveTest < ActionDispatch::IntegrationTest
     move :child, xhr: false, parent_id: pages(:news).id
     assert_redirected_to admin_pages_path
     assert_equal 303, response.status
-    assert_equal "Child was moved. Its address is now /news/child/", flash[:notice]
+    assert_nil flash[:notice]
     move :news, xhr: false, parent_id: pages(:article).id
     assert_equal "A page can't be moved into itself or a page below it.", flash[:error]
   end
@@ -156,15 +156,11 @@ class PageMoveTest < ActionDispatch::IntegrationTest
     assert_redirected_to admin_pages_path
   end
 
-  test "every page but the homepage has a Move link" do
+  test "tree rows use the drag handle for reparenting" do
     cookies[:expanded_rows] = pages(:parent).id.to_s
     get admin_pages_path
-    assert_empty css_select("tr#page_#{pages(:home).id} a.move_to")
-    link = css_select("tr#page_#{pages(:child).id} a.move_to").first
-    assert_equal move_admin_page_path(pages(:child)), link["href"]
-    assert_equal "Move: Child", link["aria-label"]
-    set_child_order "title"
-    get admin_pages_path
-    assert_equal 1, css_select("tr#page_#{pages(:child).id} a.move_to").size
+    assert_empty css_select("a[href='#{move_admin_page_path(pages(:child))}']")
+    assert_select "tr#page_#{pages(:child).id} .page-drag-handle[draggable=true]", count: 1
+    assert_select "tr#page_#{pages(:child).id} .page-keyboard-reorder button.move", count: 2
   end
 end

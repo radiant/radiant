@@ -53,7 +53,7 @@ class Admin::PagesController < Admin::ResourceController
   # siblings needs the tree listed by position, since the order can't be
   # seen otherwise; moving to another parent doesn't.
   def position
-    status, error, page, parent = Page.transaction do
+    status, error, parent = Page.transaction do
       # Lock the tree before validating ancestry so simultaneous moves
       # cannot place two pages under each other.
       Page.lock.find_by(parent_id: nil)
@@ -62,12 +62,8 @@ class Admin::PagesController < Admin::ResourceController
 
     return respond_to_position(status, error: error) if error
 
-    if parent
-      expand_rows(parent)
-      respond_to_position(status, notice: t("text.pages.moved", title: page.title, url: page.url))
-    else
-      respond_to_position(status)
-    end
+    expand_rows(parent) if parent
+    respond_to_position(status)
   end
 
   private
@@ -87,15 +83,14 @@ class Admin::PagesController < Admin::ResourceController
         page.parent = parent
         page.position = target unless target == :unchanged
         page.save!
-        [:ok, nil, page, parent]
+        [:ok, nil, parent]
       end
     end
 
-    def respond_to_position(status, error: nil, notice: nil)
-      flash[:notice] = notice if notice
+    def respond_to_position(status, error: nil)
       if request.xhr?
         return render(plain: error, status: status) if error
-        notice ? render(plain: notice, status: status) : head(status)
+        head(status)
       else
         flash[:error] = error if error
         redirect_to admin_pages_path, status: :see_other
