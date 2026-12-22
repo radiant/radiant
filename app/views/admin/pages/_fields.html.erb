@@ -8,7 +8,7 @@
   <% form.edit_title do %>
     <p class="title">
       <label for="page_title"><%= t('page_title') %></label>
-      <%= fields.text_field :title, :class => 'textbox', :maxlength => 255 %>
+      <%= fields.text_field :title, :class => 'textbox', :maxlength => 255, :data => { :action => 'input->page-editor#updateTitleFields' } %>
     </p>
   <% end %>
   <% form.edit_extended_metadata do %>
