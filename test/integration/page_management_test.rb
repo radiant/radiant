@@ -14,6 +14,22 @@ class PageManagementTest < ActionDispatch::IntegrationTest
   test "view new page form" do
     get new_admin_page_child_path(page_id: pages(:home))
     assert_response :success
+    assert_select 'form[data-controller~="page-editor"]' do
+      assert_select '#page_title[data-action="input->page-editor#updateTitleFields"]'
+      assert_select '#page_slug'
+      assert_select '#page_breadcrumb'
+    end
+  end
+
+  test "invalid page creation retains submitted metadata and title action" do
+    post admin_pages_path, params: {
+      page: { title: "Summer News", slug: "custom-path", breadcrumb: "Custom label", parent_id: pages(:home).id, status_id: "" }
+    }
+
+    assert_response :unprocessable_entity
+    assert_select '#page_title[data-action="input->page-editor#updateTitleFields"][value="Summer News"]'
+    assert_select '#page_slug[value="custom-path"]'
+    assert_select '#page_breadcrumb[value="Custom label"]'
   end
 
   test "edit existing page" do

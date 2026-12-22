@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Page editor: manages adding/removing parts and fields.
+// Page editor: synchronizes title-derived metadata and manages parts and fields.
 // Usage:
 //   <div data-controller="page-editor"
 //        data-page-editor-parts-url-value="/admin/page_parts"
@@ -10,6 +10,7 @@ export default class extends Controller {
   static values = { partsUrl: String, fieldsUrl: String }
 
   connect() {
+    this.previousTitle = this.element.elements.namedItem("page[title]")?.value
     this.addPartHandler = (e) => { this.addPart(e) }
     this.addFieldHandler = (e) => { this.addField(e) }
     const partForm = document.getElementById("new_page_part")
@@ -23,6 +24,27 @@ export default class extends Controller {
     const fieldForm = document.getElementById("new_page_field")
     if (partForm) partForm.removeEventListener("submit", this.addPartHandler)
     if (fieldForm) fieldForm.removeEventListener("submit", this.addFieldHandler)
+  }
+
+  updateTitleFields(event) {
+    const title = event.currentTarget.value
+    const slug = this.element.elements.namedItem("page[slug]")
+    const breadcrumb = this.element.elements.namedItem("page[breadcrumb]")
+
+    // Follow each field independently while it matches the previous title.
+    if (slug && slug.value === this.slugFromTitle(this.previousTitle)) {
+      slug.value = this.slugFromTitle(title)
+    }
+    if (breadcrumb && breadcrumb.value === this.previousTitle) {
+      breadcrumb.value = title
+    }
+    this.previousTitle = title
+  }
+
+  slugFromTitle(title) {
+    return title.trim().toLowerCase()
+      .replace(/[^-a-z0-9~\s.:;+=_]/g, "")
+      .replace(/[\s.:;=+]+/g, "-")
   }
 
   addPart(event) {
