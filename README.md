@@ -4,7 +4,7 @@ Radiant is a no-fluff, open source content management system designed for
 small teams. It is built with Ruby on Rails and uses a custom tag language
 called [Radius](https://github.com/jlong/radius) for templating.
 
-[![CI](https://github.com/radiant/radiant/actions/workflows/ci.yml/badge.svg)](https://github.com/radiant/radiant/actions/workflows/ci.yml)
+[![CI](https://github.com/radiant/radiant/actions/workflows/ci.yml/badge.svg?branch=rails8)](https://github.com/radiant/radiant/actions/workflows/ci.yml)
 
 ## Features
 
@@ -24,12 +24,13 @@ called [Radius](https://github.com/jlong/radius) for templating.
 
 ## Getting Started
 
-Clone the repository and install dependencies:
+Clone the Rails 8 branch, install dependencies, and configure SQLite:
 
 ```bash
-git clone https://github.com/radiant/radiant.git
+git clone --branch rails8 https://github.com/radiant/radiant.git
 cd radiant
 bundle install
+cp config/database.sqlite.yml config/database.yml
 ```
 
 Set up the database and seed data:
