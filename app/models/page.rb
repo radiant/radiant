@@ -20,6 +20,11 @@ class Page < ActiveRecord::Base
   # The orders a site can choose for listing children, through the
   # defaults.page.child_order setting.
   CHILD_ORDERS = %w[position published_at title].freeze
+
+  # Stand-ins for the page types of extensions that aren't installed, by name.
+  MISSING_TYPES = Concurrent::Map.new
+  private_constant :MISSING_TYPES
+
   has_many :parts, -> { order(:id) }, class_name: 'PagePart', dependent: :destroy
   accepts_nested_attributes_for :parts, allow_destroy: true
   has_many :fields, -> { order(:id) }, class_name: 'PageField', dependent: :destroy
@@ -229,7 +234,7 @@ class Page < ActiveRecord::Base
   end
 
   def allowed_children_lookup
-    [default_child, *Page.descendants.sort_by(&:name)].uniq
+    [default_child, *Page.descendants.reject(&:missing?).sort_by(&:name)].uniq
   end
 
   def set_allowed_children_cache
@@ -289,21 +294,14 @@ class Page < ActiveRecord::Base
       display_name(string)
     end
 
-    def load_subclasses
-      ([RADIANT_ROOT] + Radiant::Extension.extensions.map(&:root)).each do |path|
-        Dir["#{path}/app/models/*_page.rb"].each do |page|
-          $1.camelize.constantize if page =~ %r{/([^/]+)\.rb}
-        end
-      end
-      if ActiveRecord::Base.connection.tables.include?('pages') && Page.column_names.include?('class_name') # Assume that we have bootstrapped
-        Page.connection.select_values("SELECT DISTINCT class_name FROM pages WHERE class_name <> '' AND class_name IS NOT NULL").each do |p|
-          begin
-            p.constantize
-          rescue NameError, LoadError
-            eval(%Q{class #{p} < Page; acts_as_tree order: :position; def self.missing?; true end end}, TOPLEVEL_BINDING)
-          end
-        end
-      end
+    # A page whose type comes from an extension that isn't installed is shown
+    # as an ordinary page, so that it doesn't stop the pages around it from
+    # working. Only a type that a page already has is treated this way.
+    def sti_class_for(type_name)
+      MISSING_TYPES[type_name] || super
+    rescue ActiveRecord::SubclassNotFound
+      raise unless Page.unscoped.exists?(class_name: type_name)
+      MISSING_TYPES.compute_if_absent(type_name) { missing_type(type_name) }
     end
 
     def new_with_defaults(config = Radiant::Config)
@@ -324,7 +322,7 @@ class Page < ActiveRecord::Base
       if ["", nil, "Page"].include?(class_name)
         Page
       else
-        class_name.constantize
+        MISSING_TYPES[class_name] || class_name.constantize
       end
     end
 
@@ -333,6 +331,15 @@ class Page < ActiveRecord::Base
     end
 
     private
+
+      # Not a constant, so that it can't stand in the way of the real one.
+      def missing_type(type_name)
+        Class.new(Page) do
+          define_singleton_method(:name) { type_name }
+          define_singleton_method(:to_s) { type_name }
+          define_singleton_method(:missing?) { true }
+        end
+      end
 
       def default_page_parts(config = Radiant::Config)
         default_parts = config['defaults.page.parts'].to_s.strip.split(/\s*,\s*/)

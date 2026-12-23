@@ -47,7 +47,6 @@
 <% if expanded %>
   <% children = page.listed_children.to_a %>
   <% children.each_with_index do |child, i| %>
-    <% child.becomes(child.class_name.constantize) if child.class_name.present? %>
     <%= render_node child, :level => level + 1, :simple => simple, :first => i.zero?, :last => i == children.size - 1 %>
   <% end %>
 <% end %>
