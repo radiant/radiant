@@ -1,4 +1,4 @@
-<%= form_for [:admin, @layout], :html => {'data-onsubmit_status' => onsubmit_status(@layout), 'data-controller' => 'reference', 'data-reference-tags-url-value' => admin_reference_path('tags'), 'data-reference-filters-url-value' => admin_reference_path('filters')} do |f| %>
+<%= form_for [:admin, @layout], :html => {'data-onsubmit_status' => onsubmit_status(@layout), 'data-controller' => 'reference unsaved-changes', **unsaved_changes_data, 'data-reference-tags-url-value' => admin_reference_path('tags'), 'data-reference-filters-url-value' => admin_reference_path('filters')} do |f| %>
   <%= f.hidden_field :lock_version %>
   <%= render_region :form_top, :locals => {:f => f} %>
   <div class="form_area">

@@ -22,6 +22,12 @@ module ApplicationHelper
     !current_user.nil?
   end
   
+  # For a form with the unsaved-changes controller. A form that isn't
+  # answering a GET is back from a save that was refused.
+  def unsaved_changes_data
+    { 'data-unsaved-changes-message-value' => t('unsaved_changes'), 'data-unsaved-changes-unsaved-value' => !request.get? }
+  end
+
   def onsubmit_status(model)
     model.new_record? ? t('creating_status', :model => t(model.class.name.downcase)) : "#{I18n.t('saving_changes')}&#8230;"
   end
