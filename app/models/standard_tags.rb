@@ -1641,11 +1641,13 @@ module StandardTags
       page && !(FileNotFoundPage === page)
     end
 
-    # The page with this id, if it is published and not virtual: the pages
-    # Page.find_by_path would find on the live site.
+    # The page with this id, if it is one Page.find_by_path would find on the
+    # live site: published, and not virtual unless its type finds itself by
+    # its path anyway, as stylesheets do.
     def find_published_page_by_id(id)
       page = Page.find_by(id: id)
-      page if page && page.published? && !page.virtual?
+      return unless page&.published?
+      page if !page.virtual? || page.find_by_path(page.path) == page
     end
 
     # A single page id from an attribute, as an integer.
