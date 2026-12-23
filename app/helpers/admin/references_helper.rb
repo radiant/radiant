@@ -18,11 +18,11 @@ module Admin::ReferencesHelper
   end
 
   def filter_reference
-    unless filter.blank?
-      if filter.description.blank?
+    unless referenced_filter.blank?
+      if referenced_filter.description.blank?
         "There is no documentation on this filter."
       else
-        filter.description
+        referenced_filter.description
       end
     else
       "There is no filter on the current page part."
@@ -32,17 +32,17 @@ module Admin::ReferencesHelper
   def _display_name
     case params[:type]
     when 'filters'
-      filter ? filter.filter_name : t('select.none')
+      referenced_filter ? referenced_filter.filter_name : t('select.none')
     when 'tags'
       page_class = (params[:class_name].presence || 'Page').constantize
       page_class.display_name
     end
   end
 
-  def filter
-    @filter ||= begin
-      TextFilter.find_descendant(params[:filter_name])
-    end
+  # Not called filter, as Admin::PagesHelper#filter, the page's, would be
+  # used instead: every view has every helper.
+  def referenced_filter
+    @referenced_filter ||= TextFilter.find_descendant(params[:filter_name])
   end
 
   def class_of_page
