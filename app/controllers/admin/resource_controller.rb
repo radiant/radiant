@@ -22,7 +22,9 @@ class Admin::ResourceController < ApplicationController
     r.plural.default { render action: "index", formats: [:html] }
 
     r.singular.publish(:xml, :json) { render format_symbol => model }
-    r.singular.default { redirect_to edit_model_path if action_name == "show" }
+    # As HTML, since Turbo asks for a turbo stream first when a save
+    # redirects here.
+    r.singular.default { action_name == "show" ? redirect_to(edit_model_path) : render(formats: [:html]) }
     
     r.not_found.publish(:xml, :json) { head :not_found }
     r.not_found.default { announce_not_found; redirect_to :action => "index" }

@@ -9,6 +9,8 @@ class Admin::PagesController < Admin::ResourceController
   end
 
   responses do |r|
+    r.new.default { render formats: [:html] }
+
     r.plural.js do
       if params[:page_id].present?
         @level = params[:level].to_i
