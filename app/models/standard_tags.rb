@@ -846,6 +846,32 @@ module StandardTags
   end
 
   desc %{
+    Renders the contained elements if the current contextual page is either the actual page or one of its descendants.
+
+    This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up if the child element is the current page or is below it.
+
+    *Usage:*
+
+    <pre><code><r:if_descendant_or_self>...</r:if_descendant_or_self></code></pre>
+  }
+  tag "if_descendant_or_self" do |tag|
+    tag.expand if (tag.locals.page.ancestors + [tag.locals.page]).include?(tag.globals.page)
+  end
+
+  desc %{
+    Renders the contained elements unless the current contextual page is either the actual page or one of its descendants.
+
+    This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up unless the child element is the current page or is below it.
+
+    *Usage:*
+
+    <pre><code><r:unless_descendant_or_self>...</r:unless_descendant_or_self></code></pre>
+  }
+  tag "unless_descendant_or_self" do |tag|
+    tag.expand unless (tag.locals.page.ancestors + [tag.locals.page]).include?(tag.globals.page)
+  end
+
+  desc %{
     Renders the contained elements if the current contextual page is also the actual page.
 
     This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up if the child element is the current page.
@@ -1070,6 +1096,23 @@ module StandardTags
     end
     separator = tag.attr['separator'] || ' &gt; '
     breadcrumbs.join(separator)
+  end
+
+  desc %{
+    Inside this tag all page related tags refer to the child of the current contextual page that has the same slug as the actual page. Renders nothing if there is no such published page.
+
+    This links pages in two parts of a site that have the same slugs. On /fruits/apples, this shows the title of /recipes/apples:
+
+    *Usage:*
+
+    <pre><code><r:find path="/recipes"><r:child_with_corresponding_slug><r:title /></r:child_with_corresponding_slug></r:find></code></pre>
+  }
+  tag "child_with_corresponding_slug" do |tag|
+    child = tag.locals.page.children.find_by(slug: tag.globals.page.slug)
+    if child&.published? && !child.virtual?
+      tag.locals.page = child
+      tag.expand
+    end
   end
 
   desc %{
