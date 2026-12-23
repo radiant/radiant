@@ -37,8 +37,6 @@ class Admin::PagesController < Admin::ResourceController
   
   def preview
     render_preview
-  rescue PreviewStop => exception
-    render :text => exception.message unless @performed_render
   end
 
   # Lists the pages a page could be moved under (#471), the non-drag way to
@@ -180,7 +178,7 @@ class Admin::PagesController < Admin::ResourceController
       
     def render_preview
       Page.transaction do
-        page_class = Page.descendants.include?(model_class) ? model_class : Page
+        page_class = Page.descendants.find { |d| d.name == params[:page][:class_name] } || Page
         if request.referer =~ %r{/admin/pages/(\d+)/edit}
           page = Page.find($1).becomes(page_class)
           page.assign_attributes(params[:page].permit!)
@@ -197,7 +195,7 @@ class Admin::PagesController < Admin::ResourceController
     
     def process_with_exception(page)
       page.process(request, response)
-      @performed_render = true
+      self.response_body = response.body
       raise PreviewStop
     end
 
