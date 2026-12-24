@@ -54,6 +54,7 @@ export default class extends Controller {
     this.showPartLoading()
     const form = event.target
     const formData = new FormData(form)
+    formData.set("index", this.nextIndex("parts"))
 
     fetch(this.partsUrlValue, {
       method: "POST",
@@ -78,6 +79,7 @@ export default class extends Controller {
     event.preventDefault()
     const form = event.target
     const formData = new FormData(form)
+    formData.set("page_field_counter", this.nextIndex("fields"))
 
     fetch(this.fieldsUrlValue, {
       method: "POST",
@@ -117,6 +119,14 @@ export default class extends Controller {
   }
 
   // Private
+
+  // The number for a new part or field: one past the highest in the form. Two
+  // with the same number are saved as one, which loses the first.
+  nextIndex(kind) {
+    const prefix = `page[${kind}_attributes][`
+    const inputs = [...this.element.elements].filter(input => input.name?.startsWith(prefix))
+    return Math.max(-1, ...inputs.map(input => parseInt(input.name.slice(prefix.length), 10))) + 1
+  }
 
   validatePartName() {
     const nameField = document.getElementById("part_name_field")
