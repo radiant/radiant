@@ -37,4 +37,17 @@ class ApplicationHelperTest < ActionView::TestCase
   test "nothing for a new record" do
     assert_nil updated_stamp(Layout.new)
   end
+
+  test "gravatar_url is the user's Gravatar, with Radiant's picture for those without one" do
+    hash = Digest::MD5.hexdigest("ann@example.com")
+    assert_match %r{\A//gravatar\.com/avatar/#{hash}\?rating=G&size=64&default=http%3A%2F%2Ftest\.host%2Fassets%2Fadmin%2Favatar_64x64\S*\.png\z},
+                 gravatar_url(" Ann@Example.com", size: "64px")
+    assert_equal "//gravatar.com/avatar/#{hash}?rating=X&size=32&default=mm", gravatar_url("ann@example.com", rating: "X", default: "mm")
+  end
+
+  test "gravatar_url without an email is Radiant's picture, in the nearest size there is" do
+    { nil => "32x32", "20px" => "32x32", "40px" => "64x64", "200px" => "96x96" }.each do |size, picture|
+      assert_match %r{\A/assets/admin/avatar_#{picture}\S*\.png\z}, gravatar_url("", { size: size }.compact), size.to_s
+    end
+  end
 end
