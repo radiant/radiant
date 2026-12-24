@@ -126,23 +126,16 @@ ul#navigation li.current a {
   clear: both;
   margin: 0;
   width: 100%;
-  height: 38px;
-  overflow: hidden;
+  min-height: 38px;
 }
 #toolbar::after { content: ""; display: block; clear: both; }
 #toolbar .right { float: right; }
-#toolbar form.search { padding: 8px 8px 0; }
+#toolbar form.search { padding: 4px 8px; }
 #toolbar form.search input[type=search] {
   font-size: 12px;
-  border-radius: 100px;
-  border: 1px solid #ccc;
-  border-top-color: #999;
-  border-left-color: #b0b0b0;
-  border-right-color: #bbb;
-  background: white url('search.png') 4px center no-repeat;
-  box-shadow: inset 0 1px 0 rgba(0,0,0,0.2);
+  background: #fff url('search.png') 5px center no-repeat;
   width: 180px;
-  padding: 2px 8px 2px 20px;
+  padding-inline-start: 22px;
 }
 
 ul#secondary_navigation { float: left; margin-right: 8px; }
@@ -266,6 +259,105 @@ ul.menu a:hover {
   border-top: 1px solid #d5f0ff;
 }
 
+/* ===== Form controls ===== */
+:root {
+  --control-radius: 4px;
+  --control-border: #767b80;
+  --control-focus: #003e70;
+}
+
+:where(input:not([type]), input[type=text], input[type=email], input[type=password],
+       input[type=search], input[type=url], input[type=tel], input[type=number],
+       textarea, select) {
+  max-width: 100%;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background-color: #fff;
+  color: #25282b;
+  font: inherit;
+  line-height: 1.25;
+  padding: 4px 7px;
+}
+
+:where(input:not([type]), input[type=text], input[type=email], input[type=password],
+       input[type=search], input[type=url], input[type=tel], input[type=number],
+       textarea, select):where(:not(:disabled):hover) {
+  border-color: #48525a;
+}
+
+:where(input:not([type]), input[type=text], input[type=email], input[type=password],
+       input[type=search], input[type=url], input[type=tel], input[type=number],
+       textarea, select):disabled {
+  background-color: #eef0f2;
+  color: #505961;
+  opacity: 1;
+}
+
+:where(button:not(.page-keyboard-reorder *, .textarea_toolbar *),
+       input[type=submit], input[type=button], input[type=reset],
+       a.action_button, #actions a) {
+  --button-fill: #f5f6f7;
+  --button-hover: #e9edf0;
+  --button-pressed: #dce3e8;
+  display: inline-block;
+  max-width: 100%;
+  margin-block: 2px;
+  border: 1px solid var(--button-border, var(--control-border));
+  border-radius: var(--control-radius);
+  background-color: var(--button-fill);
+  color: var(--button-color, #25282b);
+  font: inherit;
+  line-height: 1.25;
+  padding: 5px 10px;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.button--primary,
+div.popup .buttons button.default {
+  --button-border: #006de0;
+  --button-fill: #006de0;
+  --button-hover: #005fc5;
+  --button-pressed: #004fa6;
+  --button-color: #fff;
+}
+
+.button--danger {
+  --button-border: #a32424;
+  --button-fill: #a32424;
+  --button-hover: #8a1c1c;
+  --button-pressed: #701717;
+  --button-color: #fff;
+}
+
+:where(button:not(.page-keyboard-reorder *, .textarea_toolbar *),
+       input[type=submit], input[type=button], input[type=reset],
+       a.action_button, #actions a):not(:disabled):hover {
+  background-color: var(--button-hover);
+}
+
+:where(button:not(.page-keyboard-reorder *, .textarea_toolbar *),
+       input[type=submit], input[type=button], input[type=reset],
+       a.action_button, #actions a):not(:disabled):active {
+  background-color: var(--button-pressed);
+}
+
+:where(button:not(.page-keyboard-reorder *, .textarea_toolbar *),
+       input[type=submit], input[type=button], input[type=reset]):disabled {
+  border-color: #91979b;
+  background-color: #e5e8ea;
+  color: #505961;
+  opacity: 1;
+  cursor: default;
+}
+
+:where(input:not([type=image], [type=hidden]), textarea, select,
+       button:not(.page-keyboard-reorder *, .textarea_toolbar *),
+       a.action_button, #actions a):focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
 /* ===== Forms ===== */
 #content form p label { display: block; }
 #content form p label.checkbox,
@@ -318,15 +410,15 @@ ul.menu a:hover {
   margin-bottom: 1em;
   clear: both;
 }
-#content form .set p { float: left; margin: 0 1em 0 0; }
+#content form .set p { float: left; max-width: calc(100% - 1em); margin: 0 1em 0.35em 0; }
 #content form .buttons {
   color: #666;
   font-size: 80%;
   margin: 2.5em 0 1em;
 }
 #content form .buttons button,
-#content form .buttons input.button { font-size: 150%; }
-#content form .buttons a { color: red; text-decoration: underline; }
+#content form .buttons input.button { font-size: 125%; }
+#content form .buttons a { color: #8a1c1c; text-decoration: underline; }
 #content form .buttons a:hover { text-decoration: none; }
 
 /* Drawer */
@@ -448,7 +540,6 @@ ul.menu a:hover {
 .box#preferences img.avatar { float: right; margin: 10px 0; z-index: 100; }
 
 textarea {
-  border: 1px solid #cdc295;
   font-family: Monaco, "Courier New", Courier, monospace;
   font-size: 95%;
 }
@@ -492,7 +583,6 @@ body.reversed #content form fieldset h3 {
 }
 body.reversed #content form fieldset p { margin-bottom: 0; }
 body.reversed #content p.updated_line { color: #eee; }
-body.reversed #content textarea { border: 1px solid white; }
 body.reversed #content .box { box-shadow: 2px 2px 3px rgba(0,0,0,0.15); }
 
 /* Single form (login page) */
@@ -504,6 +594,7 @@ body.single_form #content #single_form {
   padding-right: 22px;
   position: relative;
   width: 28em;
+  max-width: 100%;
   border-radius: 6px;
 }
 body.single_form #content #single_form h1 { font-size: 140%; margin: 0.75em 0 1.25em; }
@@ -547,6 +638,12 @@ body.edit_user #avatar p.caption, body.edit_personal_preferences #avatar p.capti
   font-size: 70%;
   color: #e5e5e5;
   line-height: 1.3;
+}
+
+@media (max-width: 32em) {
+  body.edit_user #avatar, body.edit_personal_preferences #avatar {
+    position: static;
+  }
 }
 
 /* ===== Index Tables ===== */
@@ -780,35 +877,8 @@ table.index#users td.name .login {
 #actions .depaginate a:hover { color: #fff; }
 
 .button_form { display: inline; }
-.action_button {
-  display: inline;
-  background: linear-gradient(to bottom, #fff, #ccc);
-  color: #333;
-  font-size: 80%;
-  padding: 8px 12px;
-  text-decoration: none;
-  text-shadow: 1px 1px 1px #eee;
-  border-radius: 5px;
-  box-shadow: 1px 2px 3px #555;
-}
-.action_button:hover { color: #0076a3; text-shadow: 1px 1px 1px #fff; }
-.action_button:active { background: #fff; box-shadow: none; color: black; }
-.action_button img { vertical-align: -20%; }
-
-/* Deprecated action links */
-#actions a {
-  background: linear-gradient(to bottom, #fff, #ccc);
-  color: #333;
-  font-size: 80%;
-  padding: 8px 12px;
-  text-decoration: none;
-  text-shadow: 1px 1px 1px #eee;
-  border-radius: 5px;
-  box-shadow: 1px 2px 3px #555;
-}
-#actions a:hover { color: #0076a3; text-shadow: 1px 1px 1px #fff; }
-#actions a:active { background: #fff; box-shadow: none; color: black; }
-#actions a img { vertical-align: -20%; }
+.action_button, #actions a { color: #25282b; font-size: 80%; text-decoration: none; }
+.action_button img, #actions a img { vertical-align: -20%; }
 
 /* ===== Footer ===== */
 #footer {
@@ -842,6 +912,20 @@ table.index#users td.name .login {
   background-color: white;
   color: black;
   font-weight: bold;
+  position: relative;
+}
+#tab_control .tabs .tab.here::after {
+  /* Bridge the panel's top shadow and fractional-pixel rounding at the seam. */
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 2px;
+  background-color: inherit;
+  pointer-events: none;
+}
+#tab_control .tabs .tab:focus-visible {
+  outline: 2px solid #0066cc;
+  outline-offset: -2px;
 }
 #tab_control .tabs .tab span:hover { color: black; }
 #tab_control .tabs .tab .close {
@@ -870,8 +954,6 @@ table.index#users td.name .login {
 .reference_links span { padding: 0 0 0 4px; }
 .reference_links span a { color: #44e; }
 #tag_reference_link { margin: 0 0.5em; }
-
-body.reversed #tab_control textarea { border: 1px solid #ccc; }
 
 /* ===== Popup ===== */
 div.popup {
@@ -934,30 +1016,7 @@ div.popup .buttons {
   text-align: right;
 }
 div.popup .buttons input.button { font-size: 120%; }
-div.popup .buttons button {
-  font-size: 110%;
-  padding: 4px 15px 5px;
-  background: linear-gradient(to bottom, #ddd 0%, #eee 15%, #fff 100%);
-  border: 1px solid #959595;
-  border-radius: 100px;
-  box-shadow: inset 0 2px 0 white;
-}
-div.popup .buttons button.default {
-  border: 1px solid #154ca6;
-  box-shadow: inset 0 2px 1px #c7e0f6;
-  color: white;
-  background: linear-gradient(to bottom, #67b4e1, #78b9e1);
-}
-div.popup .buttons button:active {
-  border: 1px solid #888;
-  box-shadow: none;
-  background: linear-gradient(to bottom, #ccc 0%, #ddd 15%, #eee 100%);
-}
-div.popup .buttons button.default:active {
-  border: 1px solid #002c86;
-  background: linear-gradient(to bottom, #4794c1, #78b9e1);
-}
-div.popup .buttons button:focus { border-width: 2px; }
+div.popup .buttons button { font-size: 110%; }
 div.popup .buttons a.cancel { color: red; }
 div.popup .tag_description, div.popup .snippet_description {
   border-bottom: 1px dotted silver;
@@ -1047,6 +1106,7 @@ div.popup.textured .buttons {
 /* ===== Date Input ===== */
 .calendar_popup {
   box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+
   border-radius: 4px;
   z-index: 1000;
   border: 1px solid #b2b2b2;
@@ -1111,16 +1171,18 @@ div.textarea_toolbar button.selected {
 }
 
 /* ===== Validations ===== */
-#content span.error-with-field input,
-#content span.error-with-field select { background: #f3c2c2; }
+.error-with-field :is(input, select, textarea) {
+  border-color: #a32424;
+  background-color: #fff4f4;
+}
+.error-with-field .error { display: inline-block; }
 #content span.error {
   line-height: 1.4;
   color: white;
   padding: 3px 6px;
-  margin: 0 0 0 6px;
-  background-color: #b30000;
+  margin: 2px 0;
+  background-color: #a32424;
   border-radius: 4px;
-  box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
 }
 #content span.error a.closer { margin-left: 10px; color: #fcc; text-decoration: none; }
 
