@@ -32,7 +32,7 @@ module ApplicationHelper
     options[:label] ||= model.new_record? ?
       t('buttons.create', :name => t(model_name, :default => human_model_name), :default => 'Create ' + human_model_name) :
       t('buttons.save_changes', :default => 'Save Changes')
-    options[:class] ||= "button"
+    options[:class] = class_names("button--primary", options[:class] || "button")
     options[:accesskey] ||= 'S'
     submit_tag options.delete(:label), options
   end
