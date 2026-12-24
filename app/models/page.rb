@@ -84,8 +84,8 @@ class Page < ActiveRecord::Base
   alias_method :child_url, :child_path
 
   def part(name)
-    if new_record? or parts.to_a.any?(&:new_record?)
-      parts.to_a.find {|p| p.name == name.to_s }
+    if new_record? or parts.to_a.any?(&:changed_for_autosave?)
+      parts.to_a.find {|p| p.name == name.to_s && !p.marked_for_destruction? }
     else
       parts.find_by_name name.to_s
     end
@@ -104,8 +104,8 @@ class Page < ActiveRecord::Base
   end
 
   def field(name)
-    if new_record? or fields.any?(&:new_record?)
-      fields.detect { |f| f.name.downcase == name.to_s.downcase }
+    if new_record? or fields.to_a.any?(&:changed_for_autosave?)
+      fields.detect { |f| f.name.downcase == name.to_s.downcase && !f.marked_for_destruction? }
     else
       fields.find_by_name name.to_s
     end
