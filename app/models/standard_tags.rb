@@ -1525,9 +1525,8 @@ module StandardTags
   end
 
   desc %{
-    Renders the status of the page being shown, such as Draft or Published, even
-    inside a tag such as @<r:children:each>@. With the @downcase@ attribute it is all
-    in lowercase.
+    Renders the status of the current page, such as Draft or Published. With the
+    @downcase@ attribute it is all in lowercase.
 
     *Usage:*
 
