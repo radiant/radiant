@@ -42,6 +42,21 @@ class PageIdTagsTest < ActiveSupport::TestCase
     end
   end
 
+  # As stylesheet pages are: left out of listings, but served at their path.
+  class ServedVirtualPage < Page
+    def virtual? = true
+    def find_by_path(path, live = true, clean = true) = (self if path == self.path && (!live || published?))
+  end
+
+  test "r:find finds a virtual page that a path lookup would find" do
+    sheet = ServedVirtualPage.create!(title: "Reset", slug: "reset", breadcrumb: "Reset", status_id: Status[:published].id, parent: pages(:home))
+    sheet.parts.create!(name: "body", content: "margin: 0")
+    assert sheet.reload.virtual
+    assert_equal "margin: 0", render_tag(%(<r:find id="#{sheet.id}"><r:content /></r:find>))
+    sheet.update_columns(status_id: Status[:draft].id)
+    assert_equal "", render_tag(%(<r:find id="#{sheet.id}"><r:content /></r:find>))
+  end
+
   test "r:find rejects an id that isn't a single whole number" do
     ["abc", "1.5", "4, 6", ""].each do |value|
       assert_raises(StandardTags::TagError, value) { render_tag(%(<r:find id="#{value}"><r:title /></r:find>)) }
