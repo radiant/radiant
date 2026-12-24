@@ -56,10 +56,11 @@ module Radiant
       Radiant::Extension.activate_extensions
     end
 
-    # Match CMS pages after the host and extension routes.
+    # Match CMS pages after the host and extension routes. Not splitting off a
+    # format keeps the whole address, so a page can be called feed.xml.
     initializer "radiant.page_route" do |app|
       app.routes.append do
-        get "*url", to: "site#show_page",
+        get "*url", to: "site#show_page", format: false,
                     constraints: ->(request) { !request.path.start_with?("#{ActiveStorage.routes_prefix}/") }
       end
     end
