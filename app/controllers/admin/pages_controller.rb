@@ -169,7 +169,7 @@ class Admin::PagesController < Admin::ResourceController
     end
 
     def model_class
-      if Page.descendants.any? { |d| d.to_s == params[:page_class] }
+      if Page.descendants.any? { |d| d.to_s == params[:page_class] && !d.missing? }
         params[:page_class].constantize
       elsif params[:page_id]
         Page.find(params[:page_id]).children

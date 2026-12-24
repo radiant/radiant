@@ -53,7 +53,7 @@
     <% layout.edit_type do %>
       <p>
         <%= fields.label :class_name, t('page_type') %>
-        <%= fields.select :class_name, [[t('select.normal'), '']] + Page.descendants.map { |p| [p.display_name, p.name] }.sort_by { |p| p.first } %>
+        <%= fields.select :class_name, [[t('select.normal'), '']] + Page.descendants.reject { |p| p.missing? && p.name != @page.class_name }.map { |p| [p.display_name, p.name] }.sort_by { |p| p.first } %>
       </p>
     <% end %>
     <% layout.edit_status do %>
