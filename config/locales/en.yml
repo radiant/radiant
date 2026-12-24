@@ -228,6 +228,7 @@ en:
     days: "days"
     weeks: "weeks"
     months: "months"
+  unsaved_changes: "You have unsaved changes. Leave without saving them?"
   user: 'User'
   username: 'Username'
   username_or_email: 'Username or E-mail Address'
