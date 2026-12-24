@@ -10,20 +10,35 @@ module StandardTags
   class RequiredAttributeError < StandardError; end
 
   desc %{
-    Causes the tags referring to a page's attributes to refer to the current page.
+    Makes the page tags inside it refer to the page being shown.
+
+    Tags such as @<r:title />@ and @<r:link />@ refer to the *current page*. That
+    starts as the page being shown, but inside tags such as @<r:children:each>@,
+    @<r:parent>@ and @<r:find>@ it is the page they found. Use this tag inside one
+    of them to get back to the page being shown.
 
     *Usage:*
-    
-    <pre><code><r:page>...</r:page></code></pre>
+
+    <pre><code><r:children:each>
+      <r:title /> is a child of <r:page><r:title /></r:page>
+    </r:children:each></code></pre>
   }
   tag 'page' do |tag|
     tag.locals.page = tag.globals.page
     tag.expand
   end
 
-  [:breadcrumb, :slug, :title].each do |method|
+  {
+    :breadcrumb => "Renders the breadcrumb of the current page: the short title @<r:breadcrumbs />@ uses for it.",
+    :slug => "Renders the slug of the current page: its own part of the path, such as @article@ in @/news/article/@.",
+    :title => "Renders the title of the current page."
+  }.each do |method, description|
     desc %{
-      Renders the @#{method}@ attribute of the current page.
+      #{description}
+
+      *Usage:*
+
+      <pre><code><r:#{method} /></code></pre>
     }
     tag method.to_s do |tag|
       tag.locals.page.send(method)
@@ -31,7 +46,13 @@ module StandardTags
   end
 
   desc %{
-    Renders the @path@ attribute of the current page.
+    Renders the path of the current page: its address without the site's name,
+    such as @/news/article/@. The tag's old name, @<r:url />@, still works but is
+    deprecated.
+
+    *Usage:*
+
+    <pre><code><a href="<r:path />">Read more</a></code></pre>
   }
   tag 'path' do |tag|
     relative_url_for(tag.locals.page.path, tag.globals.page.request)
@@ -39,11 +60,15 @@ module StandardTags
   deprecated_tag 'url', :substitute => 'path', :deadline => '1.2'
 
   desc %{
-    Gives access to a page's children.
+    Gives access to a page's children: the pages directly below it. It renders
+    nothing itself; use it around the tags below, or join their names to it, as
+    in @<r:children:each>@.
 
     *Usage:*
-    
-    <pre><code><r:children>...</r:children></code></pre>
+
+    <pre><code><r:children>
+      <r:count /> pages: <r:each><r:link /> </r:each>
+    </r:children></code></pre>
   }
   tag 'children' do |tag|
     tag.locals.children = tag.locals.page.children
@@ -51,7 +76,12 @@ module StandardTags
   end
 
   desc %{
-    Renders the total number of children.
+    Renders the number of children. Only published pages are counted, unless
+    @status@ is given, which works as on @<r:children:each>@.
+
+    *Usage:*
+
+    <pre><code><r:children:count [status="draft|reviewed|scheduled|published|hidden|all"] /></code></pre>
   }
   tag 'children:count' do |tag|
     options = children_find_options(tag)
@@ -59,11 +89,12 @@ module StandardTags
   end
 
   desc %{
-    Returns the first child. Inside this tag all page attribute tags are mapped to
-    the first child. Takes the same ordering options as @<r:children:each>@.
+    Renders its contents for the first child. Inside this tag all page attribute
+    tags refer to that child. Takes the same @by@, @order@ and @status@ attributes
+    as @<r:children:each>@. Renders nothing if there are no children.
 
     *Usage:*
-    
+
     <pre><code><r:children:first>...</r:children:first></code></pre>
   }
   tag 'children:first' do |tag|
@@ -76,11 +107,12 @@ module StandardTags
   end
 
   desc %{
-    Returns the last child. Inside this tag all page attribute tags are mapped to
-    the last child. Takes the same ordering options as @<r:children:each>@.
+    Renders its contents for the last child. Inside this tag all page attribute
+    tags refer to that child. Takes the same @by@, @order@ and @status@ attributes
+    as @<r:children:each>@. Renders nothing if there are no children.
 
     *Usage:*
-    
+
     <pre><code><r:children:last>...</r:children:last></code></pre>
   }
   tag 'children:last' do |tag|
@@ -98,18 +130,27 @@ module StandardTags
 
     Without @by@, children are listed in the order set by the
     @defaults.page.child_order@ setting. New sites start with manual @position@.
-    Sites without a stored setting use @published_at@.
+    Sites without a stored setting use @published_at@. @order="desc"@ reverses the
+    order.
 
-    Supply @paginated="true"@ to paginate the displayed list. will_paginate view helper
-    options can also be specified, including @per_page@, @previous_label@, @next_label@,
-    @class@, @separator@, @inner_window@ and @outer_window@.
+    Only published pages are listed, unless @status@ is given. On the development
+    site (see @<r:if_dev>@) pages of every status are listed. Virtual pages, such as
+    a File Not Found page, are never listed.
+
+    Use @limit@ to list only so many children, and @offset@ to skip that many first.
+
+    Supply @paginated="true"@ to list the children a page at a time, with links to
+    the other pages below them. @per_page@ sets how many are on each page; without
+    it, the @pagination.per_page@ setting is used, or 20. The links can be changed
+    with @previous_label@, @next_label@, @class@, @separator@, @inner_window@,
+    @outer_window@ and @container@. @limit@ and @offset@ are ignored.
 
     *Usage:*
-    
+
     <pre><code><r:children:each [offset="number"] [limit="number"]
-     [by="position|published_at|updated_at|created_at|slug|title|keywords|description"]
-     [order="asc|desc"] 
-     [status="draft|reviewed|published|hidden|all"]
+     [by="position|published_at|updated_at|created_at|slug|title|breadcrumb"]
+     [order="asc|desc"]
+     [status="draft|reviewed|scheduled|published|hidden|all"]
      [paginated="true"]
      [per_page="number"]
      >
@@ -122,13 +163,22 @@ module StandardTags
   end
 
   desc %{
-    The pagination tag is not usually called directly. Supply paginated="true" when you display a list and it will
-    be automatically display only the current page of results, with pagination controls at the bottom.
+    Renders the links between the pages of a paginated list. It is not usually
+    called directly. Supply @paginated="true"@ when you display a list and it will
+    automatically display only the current page of results, with these links at the
+    bottom.
+
+    * @previous_label@ and @next_label@ change the words of the first and last links
+    * @class@ changes the class of the element around the links
+    * @container="false"@ leaves that element out
+    * @separator@ goes between the links
+    * @inner_window@ is how many page numbers to show each side of the current one
+    * @outer_window@ is how many to show at each end
 
     *Usage:*
-    
+
     <pre><code><r:children:each paginated="true" per_page="50" container="false" previous_label="foo" next_label="bar">
-      <r:child>...</r:child>
+      <r:link />
     </r:children:each>
     </code></pre>
   }
@@ -177,9 +227,11 @@ module StandardTags
     current child.
 
     *Usage:*
-    
+
     <pre><code><r:children:each>
-      <r:child>...</r:child>
+      <r:find path="/news">
+        <r:title /> and <r:child><r:title /></r:child>
+      </r:find>
     </r:children:each>
     </code></pre>
   }
@@ -189,18 +241,18 @@ module StandardTags
   end
   
   desc %{
-    Renders the tag contents only if the current page is the first child in the context of
-    a children:each tag
-    
+    Renders the tag contents only if the current page is the first child in the
+    context of a @<r:children:each>@ tag. In a paginated list, that is the first
+    child on each page of the list.
+
     *Usage:*
-    
+
     <pre><code><r:children:each>
-      <r:if_first >
+      <r:if_first>
         ...
       </r:if_first>
     </r:children:each>
     </code></pre>
-    
   }
   tag 'children:each:if_first' do |tag|
     tag.expand if tag.locals.first_child
@@ -208,36 +260,35 @@ module StandardTags
 
   
   desc %{
-    Renders the tag contents unless the current page is the first child in the context of
-    a children:each tag
-    
+    Renders the tag contents unless the current page is the first child in the
+    context of a @<r:children:each>@ tag.
+
     *Usage:*
-    
+
     <pre><code><r:children:each>
-      <r:unless_first >
+      <r:unless_first>
         ...
       </r:unless_first>
     </r:children:each>
     </code></pre>
-    
   }
   tag 'children:each:unless_first' do |tag|
     tag.expand unless tag.locals.first_child
   end
   
   desc %{
-    Renders the tag contents only if the current page is the last child in the context of
-    a children:each tag
-    
+    Renders the tag contents only if the current page is the last child in the
+    context of a @<r:children:each>@ tag. In a paginated list, that is the last
+    child on each page of the list.
+
     *Usage:*
-    
+
     <pre><code><r:children:each>
-      <r:if_last >
+      <r:if_last>
         ...
       </r:if_last>
     </r:children:each>
     </code></pre>
-    
   }
   tag 'children:each:if_last' do |tag|
     tag.expand if tag.locals.last_child
@@ -245,26 +296,25 @@ module StandardTags
 
   
   desc %{
-    Renders the tag contents unless the current page is the last child in the context of
-    a children:each tag
-    
+    Renders the tag contents unless the current page is the last child in the
+    context of a @<r:children:each>@ tag. Useful for putting something between the
+    children, such as a comma.
+
     *Usage:*
-    
+
     <pre><code><r:children:each>
-      <r:unless_last >
-        ...
-      </r:unless_last>
+      <r:link /><r:unless_last>, </r:unless_last>
     </r:children:each>
     </code></pre>
-    
   }
   tag 'children:each:unless_last' do |tag|
     tag.expand unless tag.locals.last_child
   end
   
   desc %{
-    Renders the tag contents only if the contents do not match the previous header. This
-    is extremely useful for rendering date headers for a list of child pages.
+    Renders the tag contents only if they differ from the previous header. This is
+    extremely useful for rendering date headers for a list of child pages: the
+    example shows each year once, above its pages.
 
     If you would like to use several header blocks you may use the @name@ attribute to
     name the header. When a header is named it will not restart until another header of
@@ -272,14 +322,16 @@ module StandardTags
 
     Using the @restart@ attribute you can cause other named headers to restart when the
     present header changes. Simply specify the names of the other headers in a semicolon
-    separated list.
+    separated list. For example, a year header would restart a month header, so that
+    January is shown again in a new year.
 
     *Usage:*
-    
-    <pre><code><r:children:each>
+
+    <pre><code><r:children:each by="published_at">
       <r:header [name="header_name"] [restart="name1[;name2;...]"]>
-        ...
+        <h2><r:date format="%Y" /></h2>
       </r:header>
+      <r:link />
     </r:children:each>
     </code></pre>
   }
@@ -300,10 +352,11 @@ module StandardTags
   end
 
   desc %{
-    Page attribute tags inside this tag refer to the parent of the current page.
+    Page attribute tags inside this tag refer to the parent of the current page:
+    the page directly above it. Renders nothing if there is no parent.
 
     *Usage:*
-    
+
     <pre><code><r:parent>...</r:parent></code></pre>
   }
   tag "parent" do |tag|
@@ -340,12 +393,12 @@ module StandardTags
 
   desc %{
     Renders the contained elements only if the current contextual page has one or
-    more child pages.  The @status@ attribute limits the status of found child pages
-    to the given status, the default is @"published"@. @status="all"@ includes all
-    non-virtual pages regardless of status.
+    more child pages. Only published children count, unless @status@ is given,
+    which works as on @<r:children:each>@. @status="all"@ includes all non-virtual
+    pages regardless of status.
 
     *Usage:*
-    
+
     <pre><code><r:if_children [status="published"]>...</r:if_children></code></pre>
   }
   tag "if_children" do |tag|
@@ -354,13 +407,13 @@ module StandardTags
   end
 
   desc %{
-    Renders the contained elements only if the current contextual page has no children.
-    The @status@ attribute limits the status of found child pages to the given status,
-    the default is @"published"@. @status="all"@ includes all non-virtual pages
+    Renders the contained elements only if the current contextual page has no
+    children. Only published children count, unless @status@ is given, which works
+    as on @<r:children:each>@. @status="all"@ includes all non-virtual pages
     regardless of status.
 
     *Usage:*
-    
+
     <pre><code><r:unless_children [status="published"]>...</r:unless_children></code></pre>
   }
   tag "unless_children" do |tag|
@@ -369,14 +422,17 @@ module StandardTags
   end
   
   desc %{
-    Aggregates the children of multiple pages, given by their paths in the
-    @paths@ attribute or by their ids in the @ids@ attribute. Useful for
-    combining many different sections/categories into a single feed or
-    listing. If @ids@ is given, @paths@ is ignored. Pages that can't be found,
-    or that aren't published, are left out.
-    
-    *Usage*:
-    
+    Brings together several pages, given by their paths in the @paths@ attribute or
+    by their ids in the @ids@ attribute, separated by semicolons. Use
+    @<r:children>@ inside it to list all their children as one list, such as a
+    single feed of many different sections, or @<r:each>@ to go through the pages
+    themselves.
+
+    If @ids@ is given, @paths@ is ignored. Pages that can't be found, or that
+    aren't published, are left out.
+
+    *Usage:*
+
     <pre><code><r:aggregate paths="/section1; /section2; /section3"> ... </r:aggregate>
     <r:aggregate ids="4; 6; 7"> ... </r:aggregate></code></pre>
   }
@@ -393,13 +449,13 @@ module StandardTags
   end
   
   desc %{
-    Sets the scope to the individual aggregated page allowing you to
-    iterate through each of the listed pages. They come in the order their
-    paths or ids were given, unless @by@ or @order@ is set, which work as on
-    @<r:children:each>@.
-    
-    *Usage*:
-    
+    Cycles through each of the aggregated pages. Inside this tag all page attribute
+    tags refer to that page, and @<r:children>@ to its own children. The pages come
+    in the order their paths or ids were given, unless @by@ or @order@ is set, which
+    work as on @<r:children:each>@.
+
+    *Usage:*
+
     <pre><code><r:aggregate paths="/section1; /section2; /section3">
       <r:each [by="title"] [order="asc|desc"]> ... </r:each>
     </r:aggregate></code></pre>
@@ -420,11 +476,37 @@ module StandardTags
     aggregates.flatten.join('')
   end
   
+  desc %{
+    Gives access to the children of one aggregated page, inside
+    @<r:aggregate:each>@.
+
+    *Usage:*
+
+    <pre><code><r:aggregate paths="/section1; /section2">
+      <r:each>
+        <h2><r:title /></h2>
+        <r:children:each><r:link /></r:children:each>
+      </r:each>
+    </r:aggregate></code></pre>
+  }
   tag "aggregate:each:children" do |tag|
     tag.locals.children = tag.locals.page.children
     tag.expand
   end
   
+  desc %{
+    Cycles through the children of one aggregated page, inside
+    @<r:aggregate:each>@. Takes the @by@, @order@, @status@, @limit@ and @offset@
+    attributes of @<r:children:each>@. The list can't be paginated.
+
+    *Usage:*
+
+    <pre><code><r:aggregate paths="/section1; /section2">
+      <r:each>
+        <r:children:each [by="title"] [limit="5"]> ... </r:children:each>
+      </r:each>
+    </r:aggregate></code></pre>
+  }
   tag "aggregate:each:children:each" do |tag|
     options = children_find_options(tag)
     result = []
@@ -438,30 +520,43 @@ module StandardTags
     result.flatten.join('')
   end
   
+  desc %{
+    Gives access to the children of all the aggregated pages, as one list. Use it
+    around @<r:count />@, @<r:each>@, @<r:first>@ and @<r:last>@, or join their
+    names to it, as in @<r:children:each>@.
+
+    *Usage:*
+
+    <pre><code><r:aggregate paths="/section1; /section2; /section3">
+      <r:children> ... </r:children>
+    </r:aggregate></code></pre>
+  }
   tag "aggregate:children" do |tag|
     tag.expand
   end
   
   desc %{
-    Renders the total count of children of the aggregated pages.  Accepts the
-    same options as @<r:children:each />@.
+    Renders the total number of children of the aggregated pages. Accepts the same
+    @status@ attribute as @<r:children:count />@.
 
-    *Usage*:
-    
+    *Usage:*
+
     <pre><code><r:aggregate paths="/section1; /section2; /section3">
       <r:children:count />
     </r:aggregate></code></pre>
-  }  
+  }
   tag "aggregate:children:count" do |tag|
     options = aggregate_children(tag)
     apply_find_options(Page, options).count
   end
   desc %{
-    Renders the contained block for each child of the aggregated pages.  Accepts the
-    same options as the plain @<r:children:each />@.
+    Renders the contained block for each child of the aggregated pages, as one
+    list. Accepts the same options as the plain @<r:children:each>@. The children
+    have different parents, so they are listed by @published_at@ unless @by@ is
+    given.
 
-    *Usage*:
-    
+    *Usage:*
+
     <pre><code><r:aggregate paths="/section1; /section2; /section3">
       <r:children:each>
         ...
@@ -473,11 +568,12 @@ module StandardTags
   end
   
   desc %{
-    Renders the first child of the aggregated pages.  Accepts the
-    same options as @<r:children:each />@.
+    Renders its contents for the first of all the aggregated pages' children.
+    Accepts the same @by@, @order@ and @status@ attributes as
+    @<r:aggregate:children:each>@.
 
-    *Usage*:
-    
+    *Usage:*
+
     <pre><code><r:aggregate paths="/section1; /section2; /section3">
       <r:children:first>
         ...
@@ -494,11 +590,12 @@ module StandardTags
   end
   
   desc %{
-    Renders the last child of the aggregated pages.  Accepts the
-    same options as @<r:children:each />@.
+    Renders its contents for the last of all the aggregated pages' children.
+    Accepts the same @by@, @order@ and @status@ attributes as
+    @<r:aggregate:children:each>@.
 
-    *Usage*:
-    
+    *Usage:*
+
     <pre><code><r:aggregate paths="/section1; /section2; /section3">
       <r:children:last>
         ...
@@ -635,17 +732,24 @@ module StandardTags
   end
 
   desc %{
-    Renders a counter value or one of the values given based on a global cycle counter. 
-    
-    To get a numeric counter just use the tag, or specify a start value with @start@.
-    Use the @reset@ attribute to reset the cycle to the beginning. Using @reset@ on a
-    numbered cycle will begin at 0. Use the @name@  attribute to track multiple cycles; 
-    the default is @cycle@.
+    Renders the next of the values given each time it is used, starting again after
+    the last one. Useful for giving the rows of a list alternating classes.
+
+    Without @values@ it renders a number that goes up by one each time, from 0 or
+    from the number in the @start@ attribute.
+
+    * @values@ is the list to go through, separated by commas
+    * @start@ is the value to begin with, which must be one of the @values@ if they are given
+    * @reset="true"@ goes back to the first value, or to 0
+    * @name@ keeps several cycles on one page apart; the default is @cycle@
 
     *Usage:*
-    
+
     <pre><code><r:cycle [values="first, second, third"] [reset="true|false"] [name="cycle"] [start="second"] /></code></pre>
     <pre><code><r:cycle start="3" /></code></pre>
+    <pre><code><r:children:each>
+      <li class="<r:cycle values="odd, even" />"><r:link /></li>
+    </r:children:each></code></pre>
   }
   tag 'cycle' do |tag|
     cycle = (tag.globals.cycle ||= {})
@@ -677,15 +781,18 @@ module StandardTags
 
   desc %{
     Renders the main content of a page. Use the @part@ attribute to select a specific
-    page part. By default the @part@ attribute is set to body. Use the @inherit@
-    attribute to specify that if a page does not have a content part by that name that
-    the tag should render the parent's content part. By default @inherit@ is set to
-    @false@. Use the @contextual@ attribute to force a part inherited from a parent
-    part to be evaluated in the context of the child page. By default 'contextual'
-    is set to true.
+    page part. By default the @part@ attribute is set to @body@. Renders nothing if
+    the page has no such part.
+
+    Set @inherit="true"@ to use the part of the nearest page above that has one, if
+    the current page doesn't. By default @inherit@ is set to @false@.
+
+    Tags in an inherited part refer to the current page. Set @contextual="false"@ to
+    make them refer to the page the part came from. By default @contextual@ is set
+    to @true@.
 
     *Usage:*
-    
+
     <pre><code><r:content [part="part_name"] [inherit="true|false"] [contextual="true|false"] /></code></pre>
   }
   tag 'content' do |tag|
@@ -714,17 +821,19 @@ module StandardTags
   end
 
   desc %{
-    Renders the containing elements if all of the listed parts exist on a page.
+    Renders the contained elements if all of the listed parts exist on a page.
     By default the @part@ attribute is set to @body@, but you may list more than one
-    part by separating them with a comma. Setting the optional @inherit@ to true will
-    search ancestors independently for each part. By default @inherit@ is set to @false@.
+    part by separating them with a comma. A part exists even if it is empty.
 
-    When listing more than one part, you may optionally set the @find@ attribute to @any@
-    so that it will render the containing elements if any of the listed parts are found.
-    By default the @find@ attribute is set to @all@.
+    Set @inherit="true"@ to look for each part on the pages above too. By default
+    @inherit@ is set to @false@.
+
+    When listing more than one part, set @find="any"@ to render the contained
+    elements if any of the listed parts is found. By default the @find@ attribute is
+    set to @all@.
 
     *Usage:*
-    
+
     <pre><code><r:if_content [part="part_name, other_part"] [inherit="true"] [find="any"]>...</r:if_content></code></pre>
   }
   tag 'if_content' do |tag|
@@ -750,17 +859,20 @@ module StandardTags
   end
 
   desc %{
-    The opposite of the @if_content@ tag. It renders the contained elements if all of the
-    specified parts do not exist. Setting the optional @inherit@ to true will search
-    ancestors independently for each part. By default @inherit@ is set to @false@.
+    The opposite of the @if_content@ tag. Renders the contained elements unless all
+    of the listed parts exist, so it renders them if any is missing. By default the
+    @part@ attribute is set to @body@.
 
-    When listing more than one part, you may optionally set the @find@ attribute to @any@
-    so that it will not render the containing elements if any of the listed parts are found.
-    By default the @find@ attribute is set to @all@.
+    Set @inherit="true"@ to look for each part on the pages above too. By default
+    @inherit@ is set to @false@.
+
+    When listing more than one part, set @find="any"@ to render the contained
+    elements only if none of the listed parts is found. By default the @find@
+    attribute is set to @all@.
 
     *Usage:*
-    
-    <pre><code><r:unless_content [part="part_name, other_part"] [inherit="false"] [find="any"]>...</r:unless_content></code></pre>
+
+    <pre><code><r:unless_content [part="part_name, other_part"] [inherit="true"] [find="any"]>...</r:unless_content></code></pre>
   }
   tag 'unless_content' do |tag|
     part_name = tag_part_name(tag)
@@ -786,13 +898,17 @@ module StandardTags
   end
 
   desc %{
-    Renders the containing elements only if the page's path matches the regular expression
+    Renders the contained elements only if the page's path matches the regular expression
     given in the @matches@ attribute. If the @ignore_case@ attribute is set to false, the
     match is case sensitive. By default, @ignore_case@ is set to true.
 
+    The expression can match any part of the path. Begin it with @^@ to match from the
+    start, and end it with @$@ to match to the end. The example is for @/news/@ and every
+    page below it.
+
     *Usage:*
-    
-    <pre><code><r:if_path matches="regexp" [ignore_case="true|false"]>...</r:if_path></code></pre>
+
+    <pre><code><r:if_path matches="^/news/" [ignore_case="true|false"]>...</r:if_path></code></pre>
   }
   tag 'if_path' do |tag|
     required_attr(tag,'matches')
@@ -804,11 +920,12 @@ module StandardTags
   deprecated_tag 'if_url', :substitute => 'if_path', :deadline => '1.2'
 
   desc %{
-    The opposite of the @if_path@ tag.
+    The opposite of the @if_path@ tag: renders the contained elements unless the
+    page's path matches the regular expression in the @matches@ attribute.
 
     *Usage:*
-    
-    <pre><code><r:unless_path matches="regexp" [ignore_case="true|false"]>...</r:unless_path></code></pre>
+
+    <pre><code><r:unless_path matches="^/news/" [ignore_case="true|false"]>...</r:unless_path></code></pre>
   }
   tag 'unless_path' do |tag|
     required_attr(tag, 'matches')
@@ -820,12 +937,15 @@ module StandardTags
   deprecated_tag 'unless_url', :substitute => 'unless_path', :deadline => '1.2'
 
   desc %{
-    Renders the contained elements if the current contextual page is either the actual page or one of its parents.
+    Renders the contained elements if the current contextual page is either the page
+    being shown or one of its ancestors: its parent, its parent's parent and so on.
 
-    This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up if the child element is or descends from the current page.
+    This is typically used inside another tag (like &lt;r:children:each&gt;) to add
+    conditional mark-up if the child element is the page being shown or is above it,
+    such as to highlight a section in a menu.
 
     *Usage:*
-    
+
     <pre><code><r:if_ancestor_or_self>...</r:if_ancestor_or_self></code></pre>
   }
   tag "if_ancestor_or_self" do |tag|
@@ -833,12 +953,16 @@ module StandardTags
   end
 
   desc %{
-    Renders the contained elements unless the current contextual page is either the actual page or one of its parents.
+    Renders the contained elements unless the current contextual page is either the
+    page being shown or one of its ancestors: its parent, its parent's parent and so
+    on.
 
-    This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up unless the child element is or descends from the current page.
+    This is typically used inside another tag (like &lt;r:children:each&gt;) to add
+    conditional mark-up unless the child element is the page being shown or is above
+    it.
 
     *Usage:*
-    
+
     <pre><code><r:unless_ancestor_or_self>...</r:unless_ancestor_or_self></code></pre>
   }
   tag "unless_ancestor_or_self" do |tag|
@@ -846,12 +970,14 @@ module StandardTags
   end
 
   desc %{
-    Renders the contained elements if the current contextual page is also the actual page.
+    Renders the contained elements if the current contextual page is also the page
+    being shown.
 
-    This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up if the child element is the current page.
+    This is typically used inside another tag (like &lt;r:children:each&gt;) to add
+    conditional mark-up if the child element is the page being shown.
 
     *Usage:*
-    
+
     <pre><code><r:if_self>...</r:if_self></code></pre>
   }
   tag "if_self" do |tag|
@@ -859,9 +985,11 @@ module StandardTags
   end
 
   desc %{
-    Renders the contained elements unless the current contextual page is also the actual page.
+    Renders the contained elements unless the current contextual page is also the page
+    being shown.
 
-    This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up unless the child element is the current page.
+    This is typically used inside another tag (like &lt;r:children:each&gt;) to add
+    conditional mark-up unless the child element is the page being shown.
 
     *Usage:*
 
@@ -872,7 +1000,12 @@ module StandardTags
   end
 
   desc %{
-    Renders the name of the author of the current page.
+    Renders the name of the user who created the current page, or nothing if that
+    isn't known.
+
+    *Usage:*
+
+    <pre><code><r:author /></code></pre>
   }
   tag 'author' do |tag|
     page = tag.locals.page
@@ -882,11 +1015,16 @@ module StandardTags
   end
 
   desc %{
-    Renders the Gravatar of the author of the current page or the named user.
+    Renders the address of the Gravatar of the author of the current page, or of the
+    user named in the @name@ attribute. It is only the address, so put it in an
+    image tag. Users without a Gravatar get Radiant's default picture.
+
+    @rating@ is the highest rating to allow, @G@ by default. @size@ is the width and
+    height, 32 pixels by default.
 
     *Usage:*
 
-    <pre><code><r:gravatar /></code></pre>
+    <pre><code><img src="<r:gravatar />" alt="<r:author />" /></code></pre>
 
     or
 
@@ -922,16 +1060,28 @@ module StandardTags
   end
 
   desc %{
-    Renders the date based on the current page (by default when it was published or created).
-    The format attribute uses the same formating codes used by the Ruby @strftime@ function.
-    By default it's set to @%A, %B %d, %Y@. You may also use the string @rfc1123@ as a shortcut
-    for @%a, %d %b %Y %H:%M:%S GMT@ (non-localized). The @for@ attribute selects which date to
-    render. Valid options are @published_at@, @created_at@, @updated_at@, and @now@. @now@ will
-    render the current date/time, regardless of the page.
+    Renders a date of the current page: by default when it was published, or created
+    if it hasn't been. The @for@ attribute selects which date to render. Valid options
+    are @published_at@, @created_at@, @updated_at@, and @now@. @now@ will render the
+    current date/time, regardless of the page.
+
+    The @format@ attribute uses the same formatting codes as the Ruby @strftime@
+    function. By default it's set to @%A, %B %d, %Y@, such as Monday, July 05, 2027.
+    Some useful codes:
+
+    * @%A@ and @%a@: the day of the week, in full and short
+    * @%d@ and @%-d@: the day of the month, as 05 and 5
+    * @%B@, @%b@ and @%m@: the month, in full, short and as a number
+    * @%Y@: the year
+    * @%H:%M@: the time on a 24-hour clock
+
+    You may also use the string @rfc1123@ as a shortcut for
+    @%a, %d %b %Y %H:%M:%S GMT@ (non-localized), or the name of one of the
+    language's own date formats, such as @short@ or @long@.
 
     *Usage:*
 
-    <pre><code><r:date [format="%A, %B %d, %Y"] [for="published_at"]/></code></pre>
+    <pre><code><r:date [format="%A, %B %d, %Y"] [for="published_at"] /></code></pre>
   }
   tag 'date' do |tag|
     page = tag.locals.page
@@ -1020,18 +1170,19 @@ module StandardTags
   desc %{
     Renders a link to the page. When used as a single tag it uses the page's title
     for the link name. When used as a double tag the part in between both tags will
-    be used as the link text. The link tag passes all attributes over to the HTML
+    be used as the link text. The link tag passes all other attributes over to the HTML
     @a@ tag. This is very useful for passing attributes like the @class@ attribute
     or @id@ attribute. If the @anchor@ attribute is passed to the tag it will
     append a pound sign (<code>#</code>) followed by the value of the attribute to
-    the @href@ attribute of the HTML @a@ tag--effectively making an HTML anchor.
+    the @href@ attribute of the HTML @a@ tag, so that the link goes to that place on
+    the page.
 
     *Usage:*
 
     <pre><code><r:link [anchor="name"] [other attributes...] /></code></pre>
-    
+
     or
-    
+
     <pre><code><r:link [anchor="name"] [other attributes...]>link text here</r:link></code></pre>
   }
   tag 'link' do |tag|
@@ -1044,15 +1195,18 @@ module StandardTags
   end
 
   desc %{
-    Renders a trail of breadcrumbs to the current page. The separator attribute
-    specifies the HTML fragment that is inserted between each of the breadcrumbs. By
-    default it is set to @>@. The boolean @nolinks@ attribute can be specified to render
-    breadcrumbs in plain text, without any links (useful when generating title tag). 
-    Set the boolean @noself@ attribute to omit the present page (useful in page headers).
+    Renders a trail of breadcrumbs to the current page, starting with the home page.
+    Each page above it is a link, and the page itself is plain text. The @separator@
+    attribute specifies the HTML fragment that is inserted between each of the
+    breadcrumbs. By default it is set to @>@ with a space each side.
+
+    Set @nolinks="true"@ to render the breadcrumbs in plain text, without any links
+    (useful in the page's @title@ element). Set @noself="true"@ to omit the current
+    page (useful in page headers).
 
     *Usage:*
 
-    <pre><code><r:breadcrumbs [separator="separator_string"] [nolinks="true"] [noself="true"]/></code></pre>
+    <pre><code><r:breadcrumbs [separator="separator_string"] [nolinks="true"] [noself="true"] /></code></pre>
   }
   tag 'breadcrumbs' do |tag|
     page = tag.locals.page
@@ -1074,9 +1228,12 @@ module StandardTags
 
   desc %{
     Inside this tag all page related tags refer to the page found at the @path@
-    attribute, or with the id given in the @id@ attribute. @path@s may be
-    relative or absolute paths. If @id@ is given, @path@ is ignored. Renders
-    nothing if no published page is found.
+    attribute, or with the id given in the @id@ attribute. If @id@ is given, @path@
+    is ignored. Renders nothing if no published page is found.
+
+    A path beginning with a slash starts from the home page. Any other path starts
+    from the current page: @archive@ is the page with that slug below it, and
+    @../contact@ is one beside it.
 
     *Usage:*
 
@@ -1098,7 +1255,8 @@ module StandardTags
   end
 
   desc %{
-    Renders the id of the current page.
+    Renders the id of the current page. A page keeps its id when its title, slug or
+    parent changes, so tags that take an id, such as @<r:find>@, still find it.
 
     *Usage:*
 
@@ -1133,7 +1291,9 @@ module StandardTags
   end
 
   desc %{
-    Randomly renders one of the options specified by the @option@ tags.
+    Randomly renders one of the options specified by the @option@ tags, chosen again
+    each time the page is rendered. Radiant caches pages, so visitors see the same
+    option until the page is rendered again.
 
     *Usage:*
 
@@ -1141,7 +1301,7 @@ module StandardTags
       <r:option>...</r:option>
       <r:option>...</r:option>
       ...
-    <r:random>
+    </r:random>
     </code></pre>
   }
   tag 'random' do |tag|
@@ -1151,13 +1311,26 @@ module StandardTags
     option = options[rand(options.size)]
     option if option
   end
+  desc %{
+    One of the options @<r:random>@ chooses from. Only the chosen one is shown.
+
+    *Usage:*
+
+    <pre><code><r:random>
+      <r:option>...</r:option>
+      <r:option>...</r:option>
+    </r:random>
+    </code></pre>
+  }
   tag 'random:option' do |tag|
     items = tag.locals.random
     items << tag.expand
   end
 
   desc %{
-    Nothing inside a set of hide tags is rendered.
+    Nothing inside a set of hide tags is rendered. Useful for notes to other
+    editors, or for taking something off a page for a while: unlike an HTML comment,
+    it isn't in the page visitors are sent.
 
     *Usage:*
 
@@ -1167,7 +1340,9 @@ module StandardTags
   end
 
   desc %{
-    Escapes angle brackets, etc. for rendering in an HTML document.
+    Escapes the characters that mean something in HTML, such as angle brackets, so
+    that the contents are shown as text. Useful for showing HTML code on a page, or
+    for putting a title with an ampersand in a feed.
 
     *Usage:*
 
@@ -1178,24 +1353,25 @@ module StandardTags
   end
 
   desc %{
-    Renders a list of links specified in the @paths@ attribute according to three
-    states:
+    Renders a list of links, such as a menu. The @paths@ attribute lists them,
+    separated by @|@, each as a title, a colon and a path. The tags inside say how to
+    render a link in each of three states:
 
-    * @normal@ specifies the normal state for the link
-    * @here@ specifies the state of the link when the path matches the current
-       page's PATH
-    * @selected@ specifies the state of the link when the current page matches
-       is a child of the specified path
-    # @if_last@ renders its contents within a @normal@, @here@ or
-      @selected@ tag if the item is the last in the navigation elements
-    # @if_first@ renders its contents within a @normal@, @here@ or
-      @selected@ tag if the item is the first in the navigation elements
+    * @normal@ is for a link to any other page. It must be given
+    * @here@ is for a link to the page being shown. Without it, @selected@ is used
+    * @selected@ is for a link whose path the address of the page being shown begins with, such as its section. Without it, @normal@ is used
 
-    The @between@ tag specifies what should be inserted in between each of the links.
+    Every address begins with @/@, so a link to the home page is always @selected@
+    or @here@.
+
+    Inside those, @title@ and @path@ are the link's own, and @if_first@,
+    @unless_first@, @if_last@ and @unless_last@ depend on where it is in the list.
+    The @between@ tag specifies what should be inserted in between each of the links,
+    a space by default.
 
     *Usage:*
 
-    <pre><code><r:navigation paths="[Title: path | Title: path | ...]">
+    <pre><code><r:navigation paths="Title: path | Title: path | ...">
       <r:normal><a href="<r:path />"><r:title /></a></r:normal>
       <r:here><strong><r:title /></strong></r:here>
       <r:selected><strong><a href="<r:path />"><r:title /></a></strong></r:selected>
@@ -1234,13 +1410,35 @@ module StandardTags
     between = hash.has_key?(:between) ? hash[:between].call : ' '
     result.reject { |i| i.blank? }.join(between)
   end
-  [:normal, :here, :selected, :between].each do |symbol|
+  {
+    :normal => "How @<r:navigation>@ renders a link to any page but the one being shown, or a page above it.",
+    :here => "How @<r:navigation>@ renders a link to the page being shown.",
+    :selected => "How @<r:navigation>@ renders a link whose path the address of the page being shown begins with.",
+    :between => "What @<r:navigation>@ puts between each of its links."
+  }.each do |symbol, description|
+    desc %{
+      #{description}
+
+      *Usage:*
+
+      <pre><code><r:navigation paths="Title: path | Title: path | ...">
+        #{"<r:normal>...</r:normal> " unless symbol == :normal}<r:#{symbol}>...</r:#{symbol}>
+      </r:navigation></code></pre>
+    }
     tag "navigation:#{symbol}" do |tag|
       hash = tag.locals.navigation
       hash[symbol] = tag.block
     end
   end
   [:title, :path].each do |symbol|
+    desc %{
+      Renders the #{symbol} of the link, as given in the @paths@ attribute of
+      @<r:navigation>@.
+
+      *Usage:*
+
+      <pre><code><r:normal><a href="<r:path />"><r:title /></a></r:normal></code></pre>
+    }
     tag "navigation:#{symbol}" do |tag|
       hash = tag.locals.navigation
       hash[symbol]
@@ -1253,8 +1451,8 @@ module StandardTags
   end
 
   desc %{
-    Renders the containing elements if the element is the first
-    in the navigation list
+    Renders the contained elements if the link is the first in the
+    @<r:navigation>@ list.
 
     *Usage:*
 
@@ -1265,8 +1463,8 @@ module StandardTags
   end
 
   desc %{
-    Renders the containing elements unless the element is the first
-    in the navigation list
+    Renders the contained elements unless the link is the first in the
+    @<r:navigation>@ list.
 
     *Usage:*
 
@@ -1277,8 +1475,8 @@ module StandardTags
   end
 
   desc %{
-    Renders the containing elements unless the element is the last
-    in the navigation list
+    Renders the contained elements unless the link is the last in the
+    @<r:navigation>@ list.
 
     *Usage:*
 
@@ -1289,8 +1487,8 @@ module StandardTags
   end
 
   desc %{
-    Renders the containing elements if the element is the last
-    in the navigation list
+    Renders the contained elements if the link is the last in the
+    @<r:navigation>@ list.
 
     *Usage:*
 
@@ -1301,7 +1499,10 @@ module StandardTags
   end
 
   desc %{
-    Renders the containing elements only if Radiant in is development mode.
+    Renders the contained elements only on the development site, where pages can be
+    seen before they are published. That is the site at the address in the
+    @dev.host@ setting or, if there is no such setting, at an address beginning with
+    @dev.@.
 
     *Usage:*
 
@@ -1312,7 +1513,8 @@ module StandardTags
   end
 
   desc %{
-    The opposite of the @if_dev@ tag.
+    The opposite of the @if_dev@ tag: renders the contained elements only on the live
+    site.
 
     *Usage:*
 
@@ -1323,12 +1525,13 @@ module StandardTags
   end
 
   desc %{
-    Prints the page's status as a string.  Optional attribute 'downcase'
-    will cause the status to be all lowercase.
+    Renders the status of the page being shown, such as Draft or Published, even
+    inside a tag such as @<r:children:each>@. With the @downcase@ attribute it is all
+    in lowercase.
 
     *Usage:*
 
-    <pre><code><r:status [downcase='true'] /></code></pre>
+    <pre><code><r:status [downcase="true"] /></code></pre>
   }
   tag 'status' do |tag|
     status = tag.globals.page.status.name
@@ -1336,28 +1539,33 @@ module StandardTags
     status
   end
 
-  desc %(
-    Renders the content of the field given in the @name@ attribute.
+  desc %{
+    Renders the content of the current page's field given in the @name@ attribute, or
+    nothing if the page has no such field. Fields are edited with the page's title.
+    Write the name just as it is there, capitals included.
 
     *Usage:*
 
     <pre><code><r:field name="Keywords" /></code></pre>
-  )
+  }
   tag 'field' do |tag|
     required_attr(tag,'name')
     tag.locals.page.field(tag.attr['name']).try(:content)
   end
 
-  desc %(
-    Renders the contained elements if the field given in the @name@ attribute
-    exists. The tag also takes an optional @equals@ or @matches@ attribute;
-    these will expand the tag if the field's content equals or matches the
-    given string or regex.
+  desc %{
+    Renders the contained elements if the current page has the field given in the
+    @name@ attribute, even if the field is empty.
+
+    The tag also takes an optional @equals@ or @matches@ attribute; the elements are
+    then rendered only if the field's content is the same as the given text, or
+    matches the given regular expression. Capitals in the content don't matter
+    unless @ignore_case="false"@ is given.
 
     *Usage:*
 
     <pre><code><r:if_field name="author" [equals|matches="John"] [ignore_case="true|false"]>...</r:if_field></code></pre>
-  )
+  }
   tag 'if_field' do |tag|
     required_attr(tag,'name')
     field = tag.locals.page.field(tag.attr['name'])
@@ -1370,16 +1578,17 @@ module StandardTags
     end
   end
 
-  desc %(
-    The opposite of @if_field@. Renders the contained elements unless the field
-    given in the @name@ attribute exists. The tag also takes an optional
-    @equals@ or @matches@ attribute; these will expand the tag unless the
-    field's content equals or matches the given string or regex.
+  desc %{
+    The opposite of @if_field@. Renders the contained elements unless the current page
+    has the field given in the @name@ attribute. With the optional @equals@ or
+    @matches@ attribute, they are rendered unless the field's content is the same as
+    the given text, or matches the given regular expression. They are always rendered
+    if the page has no such field.
 
     *Usage:*
 
     <pre><code><r:unless_field name="author" [equals|matches="John"] [ignore_case="true|false"]>...</r:unless_field></code></pre>
-  )
+  }
   tag 'unless_field' do |tag|
     required_attr(tag,'name')
     field = tag.locals.page.field(tag.attr['name'])
@@ -1391,23 +1600,46 @@ module StandardTags
     end
   end
   
+  desc %{
+    Gives access to the site's own details. It renders nothing itself; use it around
+    @<r:title />@, @<r:host />@ and @<r:dev_host />@, or join their names to it, as in
+    @<r:site:title />@.
+
+    *Usage:*
+
+    <pre><code><r:site>...</r:site></code></pre>
+  }
   tag 'site' do |tag|
     tag.expand
   end
   desc %{
-    Returns Radiant::Config['site.title'] as configured under the Settings tab.
+    Renders the site's title: the @site.title@ setting on the Settings tab.
+
+    *Usage:*
+
+    <pre><code><r:site:title /></code></pre>
   }
   tag "site:title" do |tag|
     Radiant::Config["site.title"]
   end
   desc %{
-    Returns Radiant::Config['site.host'] as configured under the Settings tab.
+    Renders the site's host name, such as @www.example.com@: the @site.host@ setting on
+    the Settings tab.
+
+    *Usage:*
+
+    <pre><code><r:site:host /></code></pre>
   }
   tag "site:host" do |tag|
     Radiant::Config["site.host"]
   end
   desc %{
-    Returns Radiant::Config['dev.host'] as configured under the Settings tab.
+    Renders the development site's host name, such as @dev.example.com@: the @dev.host@
+    setting on the Settings tab.
+
+    *Usage:*
+
+    <pre><code><r:site:dev_host /></code></pre>
   }
   tag "site:dev_host" do |tag|
     Radiant::Config["dev.host"]

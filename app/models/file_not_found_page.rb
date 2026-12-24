@@ -13,6 +13,13 @@ class FileNotFoundPage < Page
     page type.
   }
   
+  desc %{
+    Renders the address the visitor asked for, which wasn't found.
+
+    *Usage:*
+
+    <pre><code>Sorry, there is no page at <r:attempted_url />.</code></pre>
+  }
   tag "attempted_url" do |tag|
     CGI.escapeHTML(request.fullpath) unless request.nil?
   end
