@@ -50,6 +50,7 @@ module Radiant
     # defaults.page.status      :: a string representation of the default page status
     # defaults.page.filter      :: the default filter to use on new page parts
     # defaults.page.fields      :: a comma separated list of the default page fields
+    # defaults.page.child_order :: how children are listed when no order is given: position, published_at or title
     # defaults.snippet.filter   :: the default filter to use on new snippets
     # dev.host                  :: the hostname where draft pages are viewable
     # local.timezone            :: the timezone name (`rake -D time` for full list)
@@ -67,8 +68,12 @@ module Radiant
     #   edit_setting('admin.name)
     #
     
-    set_table_name "config"
+    self.table_name = "config"
     after_save :update_cache
+    # The setting's definition checks its value (see Definition#validate).
+    # Rails 2 ran a method named validate by itself; Rails 3 and later
+    # need it named.
+    validate :validate
     attr_reader :definition
     
     class ConfigError < RuntimeError; end
@@ -87,20 +92,20 @@ module Radiant
 
       def []=(key, value)
         if table_exists?
-          setting = find_or_initialize_by_key(key)
+          setting = find_or_initialize_by(key: key)
           setting.value = value
         end
       end
       
       def to_hash
-        Hash[ *find(:all).map { |pair| [pair.key, pair.value] }.flatten ]
+        Hash[ *all.map { |pair| [pair.key, pair.value] }.flatten ]
       end
       
       def initialize_cache
         Radiant::Config.ensure_cache_file
         Rails.cache.write('Radiant::Config',Radiant::Config.to_hash)
         Rails.cache.write('Radiant.cache_mtime', File.mtime(cache_file))
-        Rails.cache.silence!
+        # Rails.cache.silence! removed in modern Rails
       end
       
       def cache_file_exists?
@@ -130,7 +135,7 @@ module Radiant
       end
       
       def default_settings
-        @default_settings ||= %w{ defaults.locale defaults.page.filter defaults.page.parts defaults.page.fields defaults.page.status defaults.snippet.filter }
+        @default_settings ||= %w{ defaults.locale defaults.page.filter defaults.page.parts defaults.page.fields defaults.page.status defaults.page.child_order defaults.snippet.filter }
       end
       
       def user_settings

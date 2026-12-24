@@ -1,11 +1,11 @@
 module ApplicationHelper
   include LocalTime
   include Admin::RegionsHelper
-  
+
   def config
     Radiant::Config
   end
-  
+
   def default_page_title
     title + ' - ' + subtitle
   end
@@ -62,7 +62,7 @@ module ApplicationHelper
     else
       options.to_s
     end
-    request.request_uri =~ Regexp.new('^' + Regexp.quote(clean(url)))
+    request.fullpath =~ Regexp.new('^' + Regexp.quote(clean(url)))
   end
   
   def clean(url)
@@ -86,21 +86,18 @@ module ApplicationHelper
     current_user and (current_user.designer? or current_user.admin?)
   end
   
-  def focus(field_name)
-    javascript_tag "Field.activate('#{field_name}');"
-  end
-  
   def updated_stamp(model)
     unless model.new_record?
       updated_by = (model.updated_by || model.created_by)
       name = updated_by ? updated_by.name : nil
       time = (model.updated_at || model.created_at)
       if name or time
-        html = %{<p class="updated_line">#{t('timestamp.last_updated')} } 
-        html << %{#{t('timestamp.by')} <strong>#{name}</strong> } if name
-        html << %{#{t('timestamp.at')} #{timestamp(time)}} if time
-        html << %{</p>}
-        html
+        # The name is the user's own, so it's escaped: anyone signed in can
+        # change theirs, and others see it here.
+        parts = ["#{t('timestamp.last_updated')} "]
+        parts << safe_join([t('timestamp.by'), " ", content_tag(:strong, name), " "]) if name
+        parts << "#{t('timestamp.at')} #{timestamp(time)}" if time
+        content_tag(:p, safe_join(parts), class: "updated_line")
       end
     end
   end
@@ -126,10 +123,6 @@ module ApplicationHelper
   
   def meta_label
     meta_errors? ? 'Less' : 'More'
-  end
-  
-  def toggle_javascript_for(id)
-    "Element.toggle('#{id}'); Element.toggle('more-#{id}'); Element.toggle('less-#{id}'); return false;"
   end
   
   def image(name, options = {})
@@ -166,48 +159,28 @@ module ApplicationHelper
   
   def stylesheet_and_javascript_overrides
     overrides = ''
-    if File.exist?("#{Rails.root}/public/stylesheets/admin/overrides.css") || File.exist?("#{Rails.root}/public/stylesheets/sass/admin/overrides.sass")
+    if Rails.application.assets&.load_path&.find("admin/overrides.css")
       overrides << stylesheet_link_tag('admin/overrides')
-    end
-    if File.exist?("#{Rails.root}/public/javascripts/admin/overrides.js")
-      overrides << javascript_include_tag('admin/overrides')
     end
     overrides
   end
   
-  # Returns a Gravatar URL associated with the email parameter.
-  # See: http://douglasfshearer.com/blog/gravatar-for-ruby-and-ruby-on-rails
+  # The address of the Gravatar for an email. Gravatar shows the default
+  # picture, Radiant's own unless another is given, for an email it doesn't
+  # know, or whose picture is above the rating: G, PG, R or X.
   def gravatar_url(email, options={})
-    # Default to highest rating. Rating can be one of G, PG, R X.
-    options[:rating] ||= "G"
+    size = (options[:size] || "32px").to_i
+    # Radiant's picture comes in three sizes.
+    local_size = [32, 64, 96].find { |width| width >= size } || 96
+    local_avatar_url = ActionController::Base.helpers.asset_path("admin/avatar_#{local_size}x#{local_size}.png")
+    email = email.to_s.strip.downcase
+    return local_avatar_url if email.empty?
 
-    # Default size of the image.
-    options[:size] ||= "32px"
-
-    # Default image url to be used when no gravatar is found
-    # or when an image exceeds the rating parameter.
-    local_avatar_url = "/images/admin/avatar_#{([options[:size].to_i] * 2).join('x')}.png"
-    default_avatar_url = "#{request.protocol}#{request.host_with_port}#{ActionController::Base.relative_url_root}#{local_avatar_url}"
-    options[:default] ||= default_avatar_url
-
-    unless email.blank?
-      # Build the Gravatar url. 
-      url = '//gravatar.com/avatar/'  
-      url << "#{Digest::MD5.new.update(email)}?"
-      url << "rating=#{options[:rating]}" if options[:rating]
-      url << "&size=#{options[:size]}" if options[:size]
-      url << "&default=#{options[:default]}" if options[:default]
-      # Test the Gravatar url
-      require 'open-uri'
-      begin; open "http:#{url}", :proxy => true
-      rescue; local_avatar_url
-      else; url
-      end
-    else
-      local_avatar_url
-    end
+    default = options[:default] || "#{request.protocol}#{request.host_with_port}#{local_avatar_url}"
+    query = { rating: options[:rating] || "G", size: size, default: default }.map { |name, value| "#{name}=#{CGI.escape(value.to_s)}" }.join("&")
+    "//gravatar.com/avatar/#{Digest::MD5.hexdigest(email)}?#{query}"
   end
-  
+
   # returns the usual set of pagination links.
   # options are passed through to will_paginate 
   # and a 'show all' depagination link is added if relevant.

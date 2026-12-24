@@ -38,6 +38,44 @@ class TranslationSupport
       data.to_s
     end
     
+    # Brings a language pack's file into line with the English one, as
+    # radiant:i18n:sync does: a key English has and the pack doesn't is
+    # added with its English text, a key English no longer has is
+    # removed, and every other translation is kept. Keys are written in
+    # alphabetical order, each level sorted, under the comments that come
+    # before the file's language key. Unlike read_file and write_file it
+    # reads and writes the files as YAML, so lists (such as the date
+    # order) and quoted text are kept as they are.
+    def sync(english_file, filename)
+      language = File.basename(filename, ".yml")
+      words = flatten(YAML.load_file(english_file, permitted_classes: [Symbol])["en"] || {})
+      text = File.read(filename, encoding: "UTF-8")
+      comments = text[/\A(.*?)^#{Regexp.escape(language)}:[ \t]*$/m, 1] || ""
+      other = flatten((YAML.safe_load(text, permitted_classes: [Symbol]) || {})[language] || {})
+      words.each { |key, value| other[key] = value if other[key].nil? }
+      other.select! { |key, _| words.key?(key) }
+      yaml = YAML.dump(language => nest(other.sort.to_h)).delete_prefix("---\n")
+      File.write(filename, comments + yaml)
+    end
+
+    # { "a" => { "b" => 1 } } as { ["a", "b"] => 1 }; a list is a value.
+    def flatten(hash, path = [])
+      hash.each_with_object({}) do |(key, value), flat|
+        if value.is_a?(Hash)
+          flat.merge!(flatten(value, path + [key.to_s]))
+        else
+          flat[path + [key.to_s]] = value
+        end
+      end
+    end
+
+    def nest(flat)
+      flat.each_with_object({}) do |(path, value), hash|
+        *parents, last = path
+        parents.inject(hash) { |level, key| level[key] ||= {} }[last] = value
+      end
+    end
+
     #Writes to file from translation data hash structure
     def write_file(filename,basename,comments,words)
       File.open(filename, "w") do |log|

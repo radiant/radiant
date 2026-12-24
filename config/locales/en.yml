@@ -47,10 +47,13 @@ en:
     defaults:
       locale: 'default language'
       page:
+        child_order: "child page order"
         fields: "page fields"
         filter: "page filter"
         parts: "page parts"
         status: "page status"
+      snippet:
+        filter: "snippet filter"
     dev:
       host: "dev site domain"
     local:
@@ -61,8 +64,8 @@ en:
     user:
       allow_password_reset?: "allow password reset"
   content: 'Content'
-  content_type: 'Content&#8209;Type'    
-  creating_status: 'Creating %{model}&#8230;'
+  content_type: 'Content‑Type'
+  creating_status: 'Creating %{model}…'
   date:
     abbr_day_names: [Sun, Mon, Tue, Wed, Thu, Fri, Sat]
     abbr_month_names: [~, Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]
@@ -107,6 +110,11 @@ en:
   modify: 'Modify'
   more: 'More'
   more_info: 'More Info'
+  move: 'Move'
+  move_down: 'Move Down'
+  move_page: 'Move Page'
+  move_to: 'Move to'
+  move_up: 'Move Up'
   name: 'Name'
   new_homepage: 'New Homepage'
   new_layout: 'New Layout'    
@@ -183,6 +191,12 @@ en:
       remove_warning: 'Are you sure you want to <strong class="warning">permanently remove</strong> the following layout?'   
     pages: 
       remove_warning: 'Are you sure you want to <strong class="warning">permanently remove</strong> the following %{pages}?'
+      move_instructions: 'Choose the page to move %{title} under. It goes last among that page''s children, or takes its place in their order.'
+      move_into_itself: "A page can't be moved into itself or a page below it."
+      move_not_allowed: "%{parent} can't have a page of this type below it."
+      move_slug_taken: "%{parent} already has a page with the slug “%{slug}”. Change this page's slug first."
+      drag_page: 'Drag page'
+      reorder_failed: "That page can't be moved there."
     users: 
       remove_warning: 'Are you sure you want to <strong class="warning">permanently remove</strong> the following user?'
   this_file_language: "English" 

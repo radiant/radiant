@@ -1,0 +1,18 @@
+<% @page_title = t('move_page') + ' - ' + default_page_title %>
+
+<h1><%= t('move_page') %></h1>
+
+<p><%= t('text.pages.move_instructions', title: @page.title) %></p>
+
+<%= form_with url: position_admin_page_path(@page), method: :patch, id: "move_page" do |form| %>
+  <p>
+    <%= form.label :parent_id, t('move_to') %>
+    <%= form.select :parent_id,
+          options_for_select(@parents.map { |parent, depth| [("  " * depth) + parent.title, parent.id] }, @page.parent_id) %>
+  </p>
+  <div class="buttons">
+    <%= form.submit t('move'), class: "button", name: nil %>
+    <%= t('or') %>
+    <%= link_to t('cancel'), admin_pages_url %>
+  </div>
+<% end %>

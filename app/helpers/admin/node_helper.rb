@@ -16,7 +16,7 @@ module Admin::NodeHelper
   end
 
   def show_all?
-    @controller.action_name == 'remove'
+    controller.action_name == 'remove'
   end
 
   def expanded_rows
@@ -55,6 +55,33 @@ module Admin::NodeHelper
     end
   end
 
+  # Whether a row can be moved to another parent (#471): not the homepage,
+  # and not in the remove page's simple tree.
+  def movable?(level, simple)
+    !simple && level > 0
+  end
+
+  # Whether a row can also be placed among its siblings: only while children
+  # are listed by position.
+  def reorderable?(level, simple)
+    return false unless movable?(level, simple)
+    @position_order = (Page.admin_child_order == "position") if @position_order.nil?
+    @position_order
+  end
+
+  # Move Up and Move Down buttons, which work without JavaScript; the
+  # reorder controller sends them in the background. first and last
+  # disable the buttons that would do nothing; nil leaves both enabled.
+  def move_buttons(page, first:, last:)
+    [["up", first, "move_up", "&#8593;"], ["down", last, "move_down", "&#8595;"]].map do |direction, disabled, label, arrow|
+      button_to(arrow.html_safe, position_admin_page_path(page), method: :patch,
+                params: { position: direction }, disabled: disabled == true,
+                class: "move", form_class: "move_#{direction}",
+                title: t(label), "aria-label": "#{t(label)}: #{page.title}",
+                form: { "data-reorder-direction": direction })
+    end.join.html_safe
+  end
+
   def virtual_class
     @current_node.virtual? ? " virtual": ""
   end
@@ -63,9 +90,10 @@ module Admin::NodeHelper
     unless @current_node.children.empty? or level == 0
       image((expanded ? "collapse" : "expand"),
             :class => "expander", :alt => 'toggle children',
-            :title => '')
+            :title => '', :role => "button", :tabindex => 0,
+            :"aria-expanded" => expanded.to_s)
     else
-      ""
+      "".html_safe
     end
   end
 
@@ -75,7 +103,7 @@ module Admin::NodeHelper
   end
 
   def node_title
-    %{<span class="title">#{ h(@current_node.title) }</span>}
+    %{<span class="title">#{ h(@current_node.title) }</span>}.html_safe
   end
 
   def page_type
@@ -83,7 +111,7 @@ module Admin::NodeHelper
     if display_name == 'Page'
       ""
     else
-      %{<span class="info">(#{ h(display_name) })</span>}
+      %{<span class="info">(#{ h(display_name) })</span>}.html_safe
     end
   end
 

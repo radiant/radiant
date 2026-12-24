@@ -10,14 +10,28 @@ class Page < ActiveRecord::Base
   before_save :update_virtual, :update_status, :set_allowed_children_cache
 
   # Associations
-  acts_as_tree :order => 'virtual DESC, title ASC'
-  has_many :parts, :class_name => 'PagePart', :order => 'id', :dependent => :destroy
-  accepts_nested_attributes_for :parts, :allow_destroy => true
-  has_many :fields, :class_name => 'PageField', :order => 'id', :dependent => :destroy
-  accepts_nested_attributes_for :fields, :allow_destroy => true
-  belongs_to :layout
-  belongs_to :created_by, :class_name => 'User'
-  belongs_to :updated_by, :class_name => 'User'
+  # Children are kept in their manual order. This also decides which child
+  # gets the first chance to claim a URL in find_by_path.
+  acts_as_tree order: :position
+  # Manual order among siblings. New pages go last; moving a page to
+  # another parent puts it last there unless a position is given.
+  positioned on: :parent
+
+  # The orders a site can choose for listing children, through the
+  # defaults.page.child_order setting.
+  CHILD_ORDERS = %w[position published_at title].freeze
+
+  # Stand-ins for the page types of extensions that aren't installed, by name.
+  MISSING_TYPES = Concurrent::Map.new
+  private_constant :MISSING_TYPES
+
+  has_many :parts, -> { order(:id) }, class_name: 'PagePart', dependent: :destroy
+  accepts_nested_attributes_for :parts, allow_destroy: true
+  has_many :fields, -> { order(:id) }, class_name: 'PageField', dependent: :destroy
+  accepts_nested_attributes_for :fields, allow_destroy: true
+  belongs_to :layout, optional: true
+  belongs_to :created_by, :class_name => 'User', optional: true
+  belongs_to :updated_by, :class_name => 'User', optional: true
 
   # Validations
   validates_presence_of :title, :slug, :breadcrumb, :status_id
@@ -26,7 +40,7 @@ class Page < ActiveRecord::Base
   validates_length_of :slug, :maximum => 100
   validates_length_of :breadcrumb, :maximum => 160
 
-  validates_format_of :slug, :with => %r{^([-_.A-Za-z0-9]*|/)$}
+  validates_format_of :slug, :with => %r{\A([-_.A-Za-z0-9]*|/)\z}
   validates_uniqueness_of :slug, :scope => :parent_id
 
   validate :valid_class_name
@@ -38,19 +52,19 @@ class Page < ActiveRecord::Base
 
   annotate :description
   attr_accessor :request, :response, :pagination_parameters
-  class_inheritable_accessor :default_child
+  class_attribute :default_child
   self.default_child = self
 
-  set_inheritance_column :class_name
+  self.inheritance_column = :class_name
 
-  def layout_with_inheritance
-    unless layout_without_inheritance
-      parent.layout if parent?
-    else
-      layout_without_inheritance
-    end
+  def layout
+    super || (parent.layout if parent?)
   end
-  alias_method_chain :layout, :inheritance
+
+  # The admin tree can use a configured order. URL lookup uses position.
+  def listed_children
+    children.reorder(self.class.admin_child_order, :id)
+  end
 
   def description
     self["description"]
@@ -70,8 +84,8 @@ class Page < ActiveRecord::Base
   alias_method :child_url, :child_path
 
   def part(name)
-    if new_record? or parts.to_a.any?(&:new_record?)
-      parts.to_a.find {|p| p.name == name.to_s }
+    if new_record? or parts.to_a.any?(&:changed_for_autosave?)
+      parts.to_a.find {|p| p.name == name.to_s && !p.marked_for_destruction? }
     else
       parts.find_by_name name.to_s
     end
@@ -90,8 +104,8 @@ class Page < ActiveRecord::Base
   end
 
   def field(name)
-    if new_record? or fields.any?(&:new_record?)
-      fields.detect { |f| f.name.downcase == name.to_s.downcase }
+    if new_record? or fields.to_a.any?(&:changed_for_autosave?)
+      fields.detect { |f| f.name.downcase == name.to_s.downcase && !f.marked_for_destruction? }
     else
       fields.find_by_name name.to_s
     end
@@ -195,7 +209,7 @@ class Page < ActiveRecord::Base
       file_not_found_names = file_not_found_types.collect { |x| x.name }
       condition = (['class_name = ?'] * file_not_found_names.length).join(' or ')
       condition = "status_id = #{Status[:published].id} and (#{condition})" if live
-      children.find(:first, :conditions => [condition] + file_not_found_names)
+      children.where([condition] + file_not_found_names).first
     end
   end
   alias_method :find_by_url, :find_by_path
@@ -220,7 +234,7 @@ class Page < ActiveRecord::Base
   end
 
   def allowed_children_lookup
-    [default_child, *Page.descendants.sort_by(&:name)].uniq
+    [default_child, *Page.descendants.reject(&:missing?).sort_by(&:name)].uniq
   end
 
   def set_allowed_children_cache
@@ -228,6 +242,21 @@ class Page < ActiveRecord::Base
   end
 
   class << self
+
+    def child_order
+      configured_child_order || "published_at"
+    end
+
+    # The position migration backfills the old admin tree order.
+    def admin_child_order
+      configured_child_order || "position"
+    end
+
+    def configured_child_order
+      order = Radiant::Config["defaults.page.child_order"].to_s.strip
+      order if CHILD_ORDERS.include?(order)
+    end
+    private :configured_child_order
 
     def root
       find_by_parent_id(nil)
@@ -251,7 +280,7 @@ class Page < ActiveRecord::Base
         @display_name = string
       else
         @display_name ||= begin
-          n = name.to_s
+          n = name.to_s.dup
           n.sub!(/^(.+?)Page$/, '\1')
           n.gsub!(/([A-Z])/, ' \1')
           n.strip
@@ -265,21 +294,14 @@ class Page < ActiveRecord::Base
       display_name(string)
     end
 
-    def load_subclasses
-      ([RADIANT_ROOT] + Radiant::Extension.descendants.map(&:root)).each do |path|
-        Dir["#{path}/app/models/*_page.rb"].each do |page|
-          $1.camelize.constantize if page =~ %r{/([^/]+)\.rb}
-        end
-      end
-      if ActiveRecord::Base.connection.tables.include?('pages') && Page.column_names.include?('class_name') # Assume that we have bootstrapped
-        Page.connection.select_values("SELECT DISTINCT class_name FROM pages WHERE class_name <> '' AND class_name IS NOT NULL").each do |p|
-          begin
-            p.constantize
-          rescue NameError, LoadError
-            eval(%Q{class #{p} < Page; acts_as_tree; def self.missing?; true end end}, TOPLEVEL_BINDING)
-          end
-        end
-      end
+    # A page whose type comes from an extension that isn't installed is shown
+    # as an ordinary page, so that it doesn't stop the pages around it from
+    # working. Only a type that a page already has is treated this way.
+    def sti_class_for(type_name)
+      MISSING_TYPES[type_name] || super
+    rescue ActiveRecord::SubclassNotFound
+      raise unless Page.unscoped.exists?(class_name: type_name)
+      MISSING_TYPES.compute_if_absent(type_name) { missing_type(type_name) }
     end
 
     def new_with_defaults(config = Radiant::Config)
@@ -300,7 +322,7 @@ class Page < ActiveRecord::Base
       if ["", nil, "Page"].include?(class_name)
         Page
       else
-        class_name.constantize
+        MISSING_TYPES[class_name] || class_name.constantize
       end
     end
 
@@ -309,6 +331,15 @@ class Page < ActiveRecord::Base
     end
 
     private
+
+      # Not a constant, so that it can't stand in the way of the real one.
+      def missing_type(type_name)
+        Class.new(Page) do
+          define_singleton_method(:name) { type_name }
+          define_singleton_method(:to_s) { type_name }
+          define_singleton_method(:missing?) { true }
+        end
+      end
 
       def default_page_parts(config = Radiant::Config)
         default_parts = config['defaults.page.parts'].to_s.strip.split(/\s*,\s*/)

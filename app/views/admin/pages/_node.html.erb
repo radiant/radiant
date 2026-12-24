@@ -1,0 +1,52 @@
+<% movable = movable?(level, simple) %>
+<% reorder = reorderable?(level, simple) %>
+<tr class="page level_<%= level %><%= children_class %><%= virtual_class %>" id="page_<%= page.id %>"
+    data-parent-id="<%= page.parent_id %>">
+  <% render_region :node, :locals => {:page => page, :level => level, :simple => simple} do |node| %>
+    <% node.title_column do %>
+      <td class="name" style="padding-left: <%= padding_left(level) %>px">
+        <span class="w1">
+          <% if simple %>
+            <%= icon %>
+            <%= node_title %>
+          <% else %>
+            <%= expander(level) %>
+            <% if movable %>
+              <span class="page-drag-handle" draggable="true" title="<%= t('text.pages.drag_page') %>" aria-hidden="true">⠿</span>
+            <% end %>
+            <%= link_to("#{icon} #{node_title}".html_safe, edit_admin_page_url(page), :title => page.path) %>
+            <%= page_type %>
+            <%= spinner %>
+          <% end %>
+        </span>
+        <% if reorder %>
+          <div class="page-keyboard-reorder">
+            <%= move_buttons(page, first: local_assigns[:first], last: local_assigns[:last]) %>
+          </div>
+        <% end %>
+      </td>
+    <% end %>
+    <% node.status_column do %>
+      <% unless simple %>
+        <td class="status">
+          <span class="status <%= page.status.name.downcase %>_status" title="<%= timestamp(page.published_at) if page.published_at %>"><%= t(page.status.name.downcase) %></span>
+        </td>
+      <% end %>
+    <% end %>
+    <% node.actions_column do %>
+      <% unless simple %>
+        <td class="actions">
+          <%= page.add_child_option %>
+          <%= page.remove_option %>
+        </td>
+      <% end %>
+    <% end %>
+  <% end %>
+</tr>
+
+<% if expanded %>
+  <% children = page.listed_children.to_a %>
+  <% children.each_with_index do |child, i| %>
+    <%= render_node child, :level => level + 1, :simple => simple, :first => i.zero?, :last => i == children.size - 1 %>
+  <% end %>
+<% end %>

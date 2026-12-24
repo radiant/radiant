@@ -13,7 +13,8 @@ module DeprecatedTags
 
   deprecated_tag 'meta:description', :deadline => '2.0' do |tag|
     show_tag = tag.attr['tag'] != 'false' || false
-    description = CGI.escapeHTML(tag.locals.page.field(:description).try(:content))
+    next '' unless (field = tag.locals.page.field(:description))
+    description = CGI.escapeHTML(field.content.to_s)
     if show_tag
       "<meta name=\"description\" content=\"#{description}\" />"
     else
@@ -23,7 +24,8 @@ module DeprecatedTags
 
   deprecated_tag 'meta:keywords', :deadline => '2.0' do |tag|
     show_tag = tag.attr['tag'] != 'false' || false
-    keywords = CGI.escapeHTML(tag.locals.page.field(:keywords).try(:content))
+    next '' unless (field = tag.locals.page.field(:keywords))
+    keywords = CGI.escapeHTML(field.content.to_s)
     if show_tag
       "<meta name=\"keywords\" content=\"#{keywords}\" />"
     else

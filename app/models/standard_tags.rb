@@ -55,8 +55,7 @@ module StandardTags
   }
   tag 'children:count' do |tag|
     options = children_find_options(tag)
-    options.delete(:order) # Order is irrelevant
-    tag.locals.children.count(options)
+    apply_find_options(tag.locals.children, options).count
   end
 
   desc %{
@@ -69,7 +68,7 @@ module StandardTags
   }
   tag 'children:first' do |tag|
     options = children_find_options(tag)
-    children = tag.locals.children.find(:all, options)
+    children = apply_find_options(tag.locals.children, options)
     if first = children.first
       tag.locals.page = first
       tag.expand
@@ -86,7 +85,7 @@ module StandardTags
   }
   tag 'children:last' do |tag|
     options = children_find_options(tag)
-    children = tag.locals.children.find(:all, options)
+    children = apply_find_options(tag.locals.children, options)
     if last = children.last
       tag.locals.page = last
       tag.expand
@@ -96,7 +95,11 @@ module StandardTags
   desc %{
     Cycles through each of the children. Inside this tag all page attribute tags
     are mapped to the current child page.
-    
+
+    Without @by@, children are listed in the order set by the
+    @defaults.page.child_order@ setting. New sites start with manual @position@.
+    Sites without a stored setting use @published_at@.
+
     Supply @paginated="true"@ to paginate the displayed list. will_paginate view helper
     options can also be specified, including @per_page@, @previous_label@, @next_label@,
     @class@, @separator@, @inner_window@ and @outer_window@.
@@ -104,7 +107,7 @@ module StandardTags
     *Usage:*
     
     <pre><code><r:children:each [offset="number"] [limit="number"]
-     [by="published_at|updated_at|created_at|slug|title|keywords|description"]
+     [by="position|published_at|updated_at|created_at|slug|title|keywords|description"]
      [order="asc|desc"] 
      [status="draft|reviewed|published|hidden|all"]
      [paginated="true"]
@@ -132,6 +135,39 @@ module StandardTags
   tag 'pagination' do |tag|
     if tag.locals.paginated_list
       will_paginate(tag.locals.paginated_list, will_paginate_options(tag))
+    end
+  end
+
+  desc %{
+    Sets the page context to the current page's next sibling, in the same order
+    as @<r:children:each>@: the @defaults.page.child_order@ setting unless @by@
+    is given. Renders nothing if there is no next sibling. Like
+    @<r:children:each>@, it skips virtual pages and, on the live site, pages
+    that are not published; @status@ works as it does there.
+
+    *Usage:*
+
+    <pre><code><r:next [by="position|published_at|title|..."] [status="..."]><r:link /></r:next></code></pre>
+  }
+  tag 'next' do |tag|
+    if sibling = find_sibling(tag, :next)
+      tag.locals.page = sibling
+      tag.expand
+    end
+  end
+
+  desc %{
+    Sets the page context to the current page's previous sibling, in the same
+    order as @<r:children:each>@. Takes the same attributes as @<r:next>@.
+
+    *Usage:*
+
+    <pre><code><r:previous [by="position|published_at|title|..."] [status="..."]><r:link /></r:previous></code></pre>
+  }
+  tag 'previous' do |tag|
+    if sibling = find_sibling(tag, :previous)
+      tag.locals.page = sibling
+      tag.expand
     end
   end
 
@@ -313,7 +349,7 @@ module StandardTags
     <pre><code><r:if_children [status="published"]>...</r:if_children></code></pre>
   }
   tag "if_children" do |tag|
-    children = tag.locals.page.children.count(:conditions => children_find_options(tag)[:conditions])
+    children = tag.locals.page.children.where(children_find_options(tag)[:conditions]).count
     tag.expand if children > 0
   end
 
@@ -328,38 +364,55 @@ module StandardTags
     <pre><code><r:unless_children [status="published"]>...</r:unless_children></code></pre>
   }
   tag "unless_children" do |tag|
-    children = tag.locals.page.children.count(:conditions => children_find_options(tag)[:conditions])
+    children = tag.locals.page.children.where(children_find_options(tag)[:conditions]).count
     tag.expand unless children > 0
   end
   
-    desc %{
-    Aggregates the children of multiple paths using the @paths@ attribute.
-    Useful for combining many different sections/categories into a single
-    feed or listing.
+  desc %{
+    Aggregates the children of multiple pages, given by their paths in the
+    @paths@ attribute or by their ids in the @ids@ attribute. Useful for
+    combining many different sections/categories into a single feed or
+    listing. If @ids@ is given, @paths@ is ignored. Pages that can't be found,
+    or that aren't published, are left out.
     
     *Usage*:
     
-    <pre><code><r:aggregate paths="/section1; /section2; /section3"> ... </r:aggregate></code></pre>
+    <pre><code><r:aggregate paths="/section1; /section2; /section3"> ... </r:aggregate>
+    <r:aggregate ids="4; 6; 7"> ... </r:aggregate></code></pre>
   }
   tag "aggregate" do |tag|
-    required_attr(tag, 'paths', 'urls')
-    paths = (tag.attr['paths']||tag.attr["urls"]).split(";").map(&:strip).reject(&:blank?).map { |u| clean_path u }
-    parent_ids = paths.map {|u| Page.find_by_path(u) }.map(&:id)
-    tag.locals.parent_ids = parent_ids
+    required_attr(tag, 'paths', 'urls', 'ids')
+    pages = if tag.attr['ids']
+      page_ids_attr(tag, 'ids').map { |id| find_published_page_by_id(id) }
+    else
+      paths = (tag.attr['paths']||tag.attr["urls"]).split(";").map(&:strip).reject(&:blank?).map { |u| clean_path u }
+      paths.map { |u| Page.find_by_path(u) }
+    end
+    tag.locals.parent_ids = pages.select { |page| page_found?(page) }.map(&:id)
     tag.expand
   end
   
   desc %{
     Sets the scope to the individual aggregated page allowing you to
-    iterate through each of the listed paths.
+    iterate through each of the listed pages. They come in the order their
+    paths or ids were given, unless @by@ or @order@ is set, which work as on
+    @<r:children:each>@.
     
     *Usage*:
     
-    <pre><code><r:aggregate:each paths="/section1; /section2; /section3"> ... </r:aggregate:each></code></pre>
+    <pre><code><r:aggregate paths="/section1; /section2; /section3">
+      <r:each [by="title"] [order="asc|desc"]> ... </r:each>
+    </r:aggregate></code></pre>
   }
   tag "aggregate:each" do |tag|
     aggregates = []
-    tag.locals.aggregated_pages = tag.locals.parent_ids.map {|p| Page.find(p)}
+    pages = Page.where(id: tag.locals.parent_ids)
+    tag.locals.aggregated_pages = if tag.attr['by'] || tag.attr['order']
+      pages.reorder(children_find_options(tag)[:order], :id).to_a
+    else
+      by_id = pages.index_by(&:id)
+      tag.locals.parent_ids.filter_map { |id| by_id[id] }
+    end
     tag.locals.aggregated_pages.each do |aggregate_page|
       tag.locals.page = aggregate_page
       aggregates << tag.expand
@@ -373,16 +426,7 @@ module StandardTags
   end
   
   tag "aggregate:each:children:each" do |tag|
-    options = children_find_options(tag)
-    result = []
-    children = tag.locals.children
-    tag.locals.previous_headers = {}
-    children.find(:all, options).each do |item|
-      tag.locals.child = item
-      tag.locals.page = item
-      result << tag.expand
-    end
-    result.flatten.join('')
+    render_children_with_pagination(tag)
   end
   
   tag "aggregate:children" do |tag|
@@ -401,12 +445,7 @@ module StandardTags
   }  
   tag "aggregate:children:count" do |tag|
     options = aggregate_children(tag)
-    if ActiveRecord::Base.connection.adapter_name.downcase == 'postgresql'
-      options[:group] = Page.columns.map {|c| c.name}.join(', ')
-      Page.find(:all, options).size
-    else
-      Page.count(options)
-    end
+    apply_find_options(Page, options).count
   end
   desc %{
     Renders the contained block for each child of the aggregated pages.  Accepts the
@@ -438,7 +477,7 @@ module StandardTags
   }
   tag "aggregate:children:first" do |tag|
     options = aggregate_children(tag)
-    children = Page.find(:all, options)
+    children = apply_find_options(Page, options)
     if first = children.first
       tag.locals.page = first
       tag.expand
@@ -459,11 +498,131 @@ module StandardTags
   }
   tag "aggregate:children:last" do |tag|
     options = aggregate_children(tag)
-    children = Page.find(:all, options)
+    children = apply_find_options(Page, options)
     if last = children.last
       tag.locals.page = last
       tag.expand
     end
+  end
+
+  desc %{
+    Gives access to the current page's grandchildren: the children of its
+    children, collected into one list. The tags inside work like the
+    @<r:children>@ tags and take the same @by@, @order@, @status@, @limit@,
+    @offset@ and pagination attributes. Grandchildren come from several
+    parents, so they are listed by @published_at@ unless @by@ is given.
+
+    *Usage:*
+
+    <pre><code><r:grandchildren>
+      <r:each [by="published_at"] [order="desc"] [limit="10"]>...</r:each>
+    </r:grandchildren></code></pre>
+  }
+  tag 'grandchildren' do |tag|
+    tag.locals.parent_ids = tag.locals.page.children.ids
+    tag.expand
+  end
+
+  desc %{
+    Renders the number of grandchildren. Takes the same @status@ attribute as
+    @<r:children:count>@.
+
+    *Usage:*
+
+    <pre><code><r:grandchildren:count /></code></pre>
+  }
+  tag 'grandchildren:count' do |tag|
+    apply_find_options(Page, aggregate_children(tag)).count
+  end
+
+  desc %{
+    Renders the contained elements for the first grandchild. Takes the same
+    ordering attributes as @<r:grandchildren:each>@.
+
+    *Usage:*
+
+    <pre><code><r:grandchildren:first>...</r:grandchildren:first></code></pre>
+  }
+  tag 'grandchildren:first' do |tag|
+    if first = apply_find_options(Page, aggregate_children(tag)).first
+      tag.locals.page = first
+      tag.expand
+    end
+  end
+
+  desc %{
+    Renders the contained elements for the last grandchild. Takes the same
+    ordering attributes as @<r:grandchildren:each>@.
+
+    *Usage:*
+
+    <pre><code><r:grandchildren:last>...</r:grandchildren:last></code></pre>
+  }
+  tag 'grandchildren:last' do |tag|
+    if last = apply_find_options(Page, aggregate_children(tag)).last
+      tag.locals.page = last
+      tag.expand
+    end
+  end
+
+  desc %{
+    Renders the contained elements for each grandchild. Takes the same
+    attributes as @<r:children:each>@, including @paginated="true"@, and the
+    same tags inside: @child@, @if_first@, @unless_first@, @if_last@,
+    @unless_last@ and @header@.
+
+    *Usage:*
+
+    <pre><code><r:grandchildren:each [offset="number"] [limit="number"]
+     [by="published_at|updated_at|created_at|slug|title"]
+     [order="asc|desc"]
+     [status="draft|reviewed|published|hidden|all"]
+     [paginated="true"]
+     [per_page="number"]
+     >
+     ...
+    </r:grandchildren:each>
+    </code></pre>
+  }
+  tag 'grandchildren:each' do |tag|
+    render_children_with_pagination(tag, :aggregate => true)
+  end
+
+  # Inside grandchildren:each, the same helper tags as inside children:each.
+  %w[child if_first unless_first if_last unless_last header].each do |name|
+    desc %{
+      Works as @<r:children:each:#{name}>@, inside @<r:grandchildren:each>@.
+    }
+    tag "grandchildren:each:#{name}" do |tag|
+      send("tag:children:each:#{name}", tag)
+    end
+  end
+
+  desc %{
+    Renders the contained elements only if the current page has one or more
+    grandchildren. The @status@ attribute limits the status of the
+    grandchildren counted, as on @<r:if_children>@; the default is
+    @"published"@.
+
+    *Usage:*
+
+    <pre><code><r:if_grandchildren [status="published"]>...</r:if_grandchildren></code></pre>
+  }
+  tag 'if_grandchildren' do |tag|
+    tag.expand if grandchildren_count(tag) > 0
+  end
+
+  desc %{
+    Renders the contained elements only if the current page has no
+    grandchildren. Takes the same @status@ attribute as
+    @<r:if_grandchildren>@.
+
+    *Usage:*
+
+    <pre><code><r:unless_grandchildren [status="published"]>...</r:unless_grandchildren></code></pre>
+  }
+  tag 'unless_grandchildren' do |tag|
+    tag.expand unless grandchildren_count(tag) > 0
   end
 
   desc %{
@@ -488,7 +647,7 @@ module StandardTags
     cycle_name = tag.attr['name'] || 'cycle'
     if values
       if start
-        current_index = (cycle[cycle_name] ||= values.index(start))
+        current_index = (cycle[cycle_name] ||= values.index(start) || 0)
       else
         current_index = (cycle[cycle_name] ||=  0)
       end
@@ -497,12 +656,9 @@ module StandardTags
       values[current_index]
     else
       cycle[cycle_name] ||= (start.presence || 0).to_i
+      cycle[cycle_name] = 0 if tag.attr['reset'] == 'true'
       output = cycle[cycle_name]
       cycle[cycle_name] += 1
-      if tag.attr['reset'] == 'true'
-        cycle[cycle_name] = 0
-        output = cycle[cycle_name]
-      end
       output
     end
   end
@@ -678,6 +834,32 @@ module StandardTags
   end
 
   desc %{
+    Renders the contained elements if the current contextual page is either the actual page or one of its descendants.
+
+    This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up if the child element is the current page or is below it.
+
+    *Usage:*
+
+    <pre><code><r:if_descendant_or_self>...</r:if_descendant_or_self></code></pre>
+  }
+  tag "if_descendant_or_self" do |tag|
+    tag.expand if (tag.locals.page.ancestors + [tag.locals.page]).include?(tag.globals.page)
+  end
+
+  desc %{
+    Renders the contained elements unless the current contextual page is either the actual page or one of its descendants.
+
+    This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up unless the child element is the current page or is below it.
+
+    *Usage:*
+
+    <pre><code><r:unless_descendant_or_self>...</r:unless_descendant_or_self></code></pre>
+  }
+  tag "unless_descendant_or_self" do |tag|
+    tag.expand unless (tag.locals.page.ancestors + [tag.locals.page]).include?(tag.globals.page)
+  end
+
+  desc %{
     Renders the contained elements if the current contextual page is also the actual page.
 
     This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up if the child element is the current page.
@@ -727,29 +909,21 @@ module StandardTags
         [size="32px"] /></code></pre>
   }
   tag 'gravatar' do |tag|
-    page = tag.locals.page
-    name = (tag.attr['name'] || page.created_by.name)
+    name = tag.attr['name']
     rating = (tag.attr['rating'] || 'G')
-    size = (tag.attr['size'] || '32px')
-    user = User.find_by_name(name)
-    email = user ? user.email : nil
-    local_avatar_url = "/images/admin/avatar_#{([size.to_i] * 2).join('x')}.png"    
-    default_avatar_url = "#{request.protocol}#{request.host_with_port}#{local_avatar_url}"
-        
-    unless email.blank?
-      url = '//gravatar.com/avatar/'
-      url << "#{Digest::MD5.new.update(email)}?"
-      url << "rating=#{rating}"
-      url << "&size=#{size.to_i}"
-      url << "&default=#{default_avatar_url}" unless request.host_with_port == 'testhost.tld'
-      # Test the Gravatar url
-      require 'open-uri'
-      begin; open "http:#{url}", :proxy => true
-      rescue; local_avatar_url
-      else; url
-      end
-    else
+    size = (tag.attr['size'] || '32px').to_i
+    user = name ? User.find_by(name: name) : tag.locals.page.created_by
+    email = user&.email.to_s.strip.downcase
+    # The default picture comes in three sizes.
+    local_size = [32, 64, 96].find { |width| width >= size } || 96
+    local_avatar_url = ActionController::Base.helpers.asset_path("admin/avatar_#{local_size}x#{local_size}.png")
+
+    if email.blank?
       local_avatar_url
+    else
+      # Gravatar shows the default picture for an email it doesn't know.
+      default_avatar_url = "#{request.protocol}#{request.host_with_port}#{local_avatar_url}"
+      "//gravatar.com/avatar/#{Digest::MD5.hexdigest(email)}?rating=#{rating}&size=#{size}&default=#{CGI.escape(default_avatar_url)}"
     end
   end
 
@@ -789,6 +963,64 @@ module StandardTags
     format = @i18n_date_format_keys.include?(format.to_sym) ? format.to_sym : format
       I18n.l date, :format => format
     end
+  end
+
+  desc %{
+    Renders the contained elements only if the page's date is earlier than
+    the date in the @than@ attribute. @than@ takes any date Ruby can read,
+    such as @2017-08-01@ or @August 1 2017@, or @now@/@today@. Dates are
+    compared as whole days in the site's time zone.
+
+    The @date@ attribute (or @for@, as on @<r:date>@) chooses which of the
+    page's dates to compare: @published_at@, @created_at@ or @updated_at@.
+    By default it is when the page was published, or created if it hasn't
+    been. Set @or_equal="true"@ to include the same day.
+
+    *Usage:*
+
+    <pre><code><r:if_date_earlier than="August 1 2017" [date="published_at"] [or_equal="true"]>...</r:if_date_earlier></code></pre>
+  }
+  tag 'if_date_earlier' do |tag|
+    tag.expand if compare_page_date(tag, :earlier)
+  end
+
+  desc %{
+    Renders the contained elements unless the page's date is earlier than
+    the date in the @than@ attribute. Takes the same attributes as
+    @<r:if_date_earlier>@.
+
+    *Usage:*
+
+    <pre><code><r:unless_date_earlier than="today" [date="published_at"] [or_equal="true"]>...</r:unless_date_earlier></code></pre>
+  }
+  tag 'unless_date_earlier' do |tag|
+    tag.expand unless compare_page_date(tag, :earlier)
+  end
+
+  desc %{
+    Renders the contained elements only if the page's date is later than
+    the date in the @than@ attribute. Takes the same attributes as
+    @<r:if_date_earlier>@.
+
+    *Usage:*
+
+    <pre><code><r:if_date_later than="2017-08-01" [date="published_at"] [or_equal="true"]>...</r:if_date_later></code></pre>
+  }
+  tag 'if_date_later' do |tag|
+    tag.expand if compare_page_date(tag, :later)
+  end
+
+  desc %{
+    Renders the contained elements unless the page's date is later than
+    the date in the @than@ attribute. Takes the same attributes as
+    @<r:if_date_earlier>@.
+
+    *Usage:*
+
+    <pre><code><r:unless_date_later than="today" [date="published_at"] [or_equal="true"]>...</r:unless_date_later></code></pre>
+  }
+  tag 'unless_date_later' do |tag|
+    tag.expand unless compare_page_date(tag, :later)
   end
 
   desc %{
@@ -847,22 +1079,80 @@ module StandardTags
   end
 
   desc %{
-    Inside this tag all page related tags refer to the page found at the @path@ attribute.
-    @path@s may be relative or absolute paths.
+    Inside this tag all page related tags refer to the child of the current contextual page that has the same slug as the actual page. Renders nothing if there is no such published page.
+
+    This links pages in two parts of a site that have the same slugs. On /fruits/apples, this shows the title of /recipes/apples:
 
     *Usage:*
 
-    <pre><code><r:find path="value_to_find">...</r:find></code></pre>
+    <pre><code><r:find path="/recipes"><r:child_with_corresponding_slug><r:title /></r:child_with_corresponding_slug></r:find></code></pre>
+  }
+  tag "child_with_corresponding_slug" do |tag|
+    child = tag.locals.page.children.find_by(slug: tag.globals.page.slug)
+    if child&.published? && !child.virtual?
+      tag.locals.page = child
+      tag.expand
+    end
+  end
+
+  desc %{
+    Inside this tag all page related tags refer to the page found at the @path@
+    attribute, or with the id given in the @id@ attribute. @path@s may be
+    relative or absolute paths. If @id@ is given, @path@ is ignored. Renders
+    nothing if no published page is found.
+
+    *Usage:*
+
+    <pre><code><r:find path="value_to_find">...</r:find>
+    <r:find id="12">...</r:find></code></pre>
   }
   tag 'find' do |tag|
-    required_attr(tag,'path','url')
-    path = tag.attr['path'] || tag.attr['url']
-
-    found = Page.find_by_path(absolute_path_for(tag.locals.page.path, path))
+    required_attr(tag,'path','url','id')
+    found = if tag.attr['id']
+      find_published_page_by_id(page_id_attr(tag, 'id'))
+    else
+      path = tag.attr['path'] || tag.attr['url']
+      Page.find_by_path(absolute_path_for(tag.locals.page.path, path))
+    end
     if page_found?(found)
       tag.locals.page = found
       tag.expand
     end
+  end
+
+  desc %{
+    Renders the id of the current page.
+
+    *Usage:*
+
+    <pre><code><r:id /></code></pre>
+  }
+  tag 'id' do |tag|
+    tag.locals.page.id.to_s
+  end
+
+  desc %{
+    Renders the contained elements only if the current page's id is one of
+    the ids in the @in@ attribute, separated by commas.
+
+    *Usage:*
+
+    <pre><code><r:if_id in="4, 6, 7">...</r:if_id></code></pre>
+  }
+  tag 'if_id' do |tag|
+    tag.expand if page_ids_attr(tag, 'in').include?(tag.locals.page.id)
+  end
+
+  desc %{
+    Renders the contained elements unless the current page's id is one of the
+    ids in the @in@ attribute, separated by commas.
+
+    *Usage:*
+
+    <pre><code><r:unless_id in="4, 6, 7">...</r:unless_id></code></pre>
+  }
+  tag 'unless_id' do |tag|
+    tag.expand unless page_ids_attr(tag, 'in').include?(tag.locals.page.id)
   end
 
   desc %{
@@ -940,7 +1230,7 @@ module StandardTags
     hash = tag.locals.navigation = {}
     tag.expand
     raise TagError.new("`navigation' tag must include a `normal' tag") unless hash.has_key? :normal
-    ActiveSupport::Deprecation.warn("The 'urls' attribute of the r:navigation tag has been deprecated in favour of 'paths'. Please update your site.") if tag.attr['urls']
+    warn_of_deprecation("The 'urls' attribute of the r:navigation tag has been deprecated in favour of 'paths'. Please update your site.") if tag.attr['urls']
     result = []
     pairs = (tag.attr['paths']||tag.attr['urls']).to_s.split('|').map do |pair|
       parts = pair.split(':')
@@ -981,7 +1271,7 @@ module StandardTags
   end
   tag "navigation:url" do |tag|
     hash = tag.locals.navigation
-    ActiveSupport::Deprecation.warn("The 'r:navigation:url' tag has been deprecated in favour of 'r:navigation:path'. Please update your site.")
+    warn_of_deprecation("The 'r:navigation:url' tag has been deprecated in favour of 'r:navigation:path'. Please update your site.")
     hash[:path]
   end
 
@@ -1064,7 +1354,7 @@ module StandardTags
     <pre><code><r:status [downcase='true'] /></code></pre>
   }
   tag 'status' do |tag|
-    status = tag.globals.page.status.name
+    status = tag.locals.page.status.name
     return status.downcase if tag.attr['downcase']
     status
   end
@@ -1158,7 +1448,11 @@ module StandardTags
       paging = pagination_find_options(tag)
       result = []
       tag.locals.previous_headers = {}
-      displayed_children = paging ? findable.paginate(options.merge(paging)) : findable.all(options)
+      displayed_children = if paging
+        apply_find_options(findable, options.except(:limit, :offset)).paginate(paging)
+      else
+        apply_find_options(findable, options)
+      end
       displayed_children.each_with_index do |item, i|
         tag.locals.child = item
         tag.locals.page = item
@@ -1173,7 +1467,7 @@ module StandardTags
       result.flatten.join('')
     end
     
-    def children_find_options(tag)
+    def children_find_options(tag, default_by: Page.child_order)
       attr = tag.attr.symbolize_keys
 
       options = {}
@@ -1188,7 +1482,7 @@ module StandardTags
         end
       end
 
-      by = (attr[:by] || 'published_at').strip
+      by = (attr[:by] || default_by).strip
       order = (attr[:order] || 'asc').strip
       order_string = ''
       if self.attributes.keys.include?(by)
@@ -1217,8 +1511,41 @@ module StandardTags
       options
     end
       
-    def aggregate_children(tag)
+    def grandchildren_count(tag)
+      tag.locals.parent_ids = tag.locals.page.children.ids
+      apply_find_options(Page, aggregate_children(tag)).count
+    end
+
+    # The sibling just after (or before) the current page in the order
+    # children:each would list them. `by` is checked against the page's
+    # columns by children_find_options before it reaches the query, and
+    # pages that share a value are told apart by id, so none are skipped.
+    def find_sibling(tag, direction)
+      page = tag.locals.page
+      parent = page.parent
+      return unless parent
+
       options = children_find_options(tag)
+      by = options[:order].split.first
+      value = page[by]
+      return if value.nil?
+
+      table = Page.arel_table
+      column, id = table[by], table[:id]
+      if direction == :next
+        after = column.gt(value).or(column.eq(value).and(id.gt(page.id)))
+        order = [column.asc, id.asc]
+      else
+        after = column.lt(value).or(column.eq(value).and(id.lt(page.id)))
+        order = [column.desc, id.desc]
+      end
+      parent.children.where(options[:conditions]).where(after).reorder(order).first
+    end
+
+    # Aggregated children come from several parents, so a manual position
+    # means nothing across them; they keep published_at as their default.
+    def aggregate_children(tag)
+      options = children_find_options(tag, default_by: 'published_at')
       parent_ids = tag.locals.parent_ids
     
       conditions = options[:conditions]
@@ -1227,10 +1554,23 @@ module StandardTags
       options
     end
     
+    # Converts a Rails 2.3-style finder options hash to a modern ActiveRecord relation.
+    # Supports :conditions, :order, :limit, and :offset keys.
+    def apply_find_options(scope, options)
+      scope = scope.where(options[:conditions]) if options[:conditions]
+      scope = scope.reorder(options[:order])     if options[:order]
+      scope = scope.limit(options[:limit])       if options[:limit]
+      scope = scope.offset(options[:offset])     if options[:offset]
+      scope
+    end
+
     def pagination_find_options(tag)
       attr = tag.attr.symbolize_keys
       if attr[:paginated] == 'true'
-        pagination_parameters.merge(attr.slice(:per_page))
+        paging = (pagination_parameters || {}).to_h.symbolize_keys.slice(:page, :per_page)
+        paging[:page] = paging[:page].presence || 1
+        paging[:per_page] = attr[:per_page] if attr[:per_page]
+        paging
       else
         false
       end
@@ -1239,7 +1579,13 @@ module StandardTags
     def will_paginate_options(tag)
       attr = tag.attr.symbolize_keys
       if attr[:paginated] == 'true'
-        attr.slice(:class, :previous_label, :next_label, :inner_window, :outer_window, :separator, :per_page).merge({:renderer => Radiant::Pagination::LinkRenderer.new(tag.globals.page.path)})
+        options = attr.slice(:class, :previous_label, :next_label)
+        [:inner_window, :outer_window].each do |key|
+          options[key] = attr[key].to_i if attr[key] =~ /\A\d+\z/
+        end
+        options[:link_separator] = attr[:separator] if attr[:separator]
+        options[:container] = false if attr[:container] == 'false'
+        options.merge(:renderer => Radiant::Pagination::LinkRenderer.new(tag.globals.page.path))
       else
         {}
       end
@@ -1275,8 +1621,74 @@ module StandardTags
       end
     end
 
+    # Compares the page's date with the `than' attribute, as whole days in
+    # the site's time zone. False when the page has no such date.
+    def compare_page_date(tag, direction)
+      required_attr(tag, 'than')
+      than = parse_than_date(tag)
+      date = page_date_for(tag)
+      return false if date.nil?
+
+      or_equal = tag.attr['or_equal'].to_s.downcase == 'true'
+      if direction == :earlier
+        or_equal ? date <= than : date < than
+      else
+        or_equal ? date >= than : date > than
+      end
+    end
+
+    def parse_than_date(tag)
+      value = tag.attr['than'].to_s.strip
+      return Time.zone.today if %w[now today].include?(value.downcase)
+      parsed = (Time.zone.parse(value) rescue nil)
+      raise TagError.new("`than' attribute of `#{tag.name}' tag must be a date, such as \"2017-08-01\", or \"today\"") if parsed.nil?
+      parsed.to_date
+    end
+
+    # The page date named by `date' (or `for'), or else published_at,
+    # falling back to created_at, as a date in the site's time zone.
+    def page_date_for(tag)
+      page = tag.locals.page
+      name = tag.attr['date'] || tag.attr['for']
+      value = if name
+        raise TagError.new("`date' attribute of `#{tag.name}' tag must be one of #{Page.date_column_names.join(', ')}") unless Page.date_column_names.include?(name)
+        page[name]
+      else
+        page.published_at || page.created_at
+      end
+      return nil if value.nil?
+      value.respond_to?(:in_time_zone) ? value.in_time_zone.to_date : value.to_date
+    end
+
     def page_found?(page)
       page && !(FileNotFoundPage === page)
+    end
+
+    # The page with this id, if it is one Page.find_by_path would find on the
+    # live site: published, and not virtual unless its type finds itself by
+    # its path anyway, as stylesheets do.
+    def find_published_page_by_id(id)
+      page = Page.find_by(id: id)
+      return unless page&.published?
+      page if !page.virtual? || page.find_by_path(page.path) == page
+    end
+
+    # A single page id from an attribute, as an integer.
+    def page_id_attr(tag, name)
+      ids = page_ids_attr(tag, name)
+      raise TagError.new("`#{name}' attribute of `#{tag.name}' tag must be a single page id") unless ids.size == 1
+      ids.first
+    end
+
+    # Page ids from an attribute, separated by commas or semicolons, as
+    # integers.
+    def page_ids_attr(tag, name)
+      value = tag.attr[name].to_s
+      ids = value.split(/[,;]/).map(&:strip).reject(&:blank?)
+      if ids.empty? || ids.any? { |id| id !~ /\A\d+\z/ }
+        raise TagError.new("`#{tag.name}' tag must contain a `#{name}' attribute of page ids, such as \"4, 6, 7\"")
+      end
+      ids.map(&:to_i)
     end
 
     def boolean_attr_or_error(tag, attribute_name, default)
