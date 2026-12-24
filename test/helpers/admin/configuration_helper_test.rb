@@ -36,4 +36,13 @@ class Admin::ConfigurationHelperTest < ActionView::TestCase
     assert_includes show_config("test.name"), '<span id="test_name">Radiant</span>'
     assert_includes edit_config("test.name"), 'value="Radiant"'
   end
+  test "a setting's units are part of its label, and its name is escaped" do
+    I18n.backend.store_translations(I18n.locale, config: {test: {size: "<i>size</i>"}}, units: {pixels: "pixels"})
+    label = Nokogiri::HTML5.fragment(edit_config("test.size")).at_css("label[for=test_size]")
+    assert_equal " (pixels)", label.at_css("span.units")&.text
+    assert_nil label.at_css("i")
+    assert_equal "<i>size</i> (pixels)", label.text.downcase
+  ensure
+    I18n.backend.reload!
+  end
 end

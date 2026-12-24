@@ -44,7 +44,7 @@ module Admin::ConfigurationHelper
     setting = setting_for(key)
     domkey = key.gsub(/\W/, '_')
     name = "config[#{key}]"
-    title = +t("config.#{key}").titlecase
+    title = ERB::Util.html_escape(t("config.#{key}").titlecase)
     title << content_tag(:span, " (#{t("units.#{setting.units}")})", :class => 'units') if setting.units
     value = params[key.to_sym].nil? ? config_display_value(setting) : params[key.to_sym]
     html = +""
