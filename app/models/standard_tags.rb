@@ -426,16 +426,7 @@ module StandardTags
   end
   
   tag "aggregate:each:children:each" do |tag|
-    options = children_find_options(tag)
-    result = []
-    children = tag.locals.children
-    tag.locals.previous_headers = {}
-    apply_find_options(children, options).each do |item|
-      tag.locals.child = item
-      tag.locals.page = item
-      result << tag.expand
-    end
-    result.flatten.join('')
+    render_children_with_pagination(tag)
   end
   
   tag "aggregate:children" do |tag|
@@ -656,7 +647,7 @@ module StandardTags
     cycle_name = tag.attr['name'] || 'cycle'
     if values
       if start
-        current_index = (cycle[cycle_name] ||= values.index(start))
+        current_index = (cycle[cycle_name] ||= values.index(start) || 0)
       else
         current_index = (cycle[cycle_name] ||=  0)
       end
@@ -665,12 +656,9 @@ module StandardTags
       values[current_index]
     else
       cycle[cycle_name] ||= (start.presence || 0).to_i
+      cycle[cycle_name] = 0 if tag.attr['reset'] == 'true'
       output = cycle[cycle_name]
       cycle[cycle_name] += 1
-      if tag.attr['reset'] == 'true'
-        cycle[cycle_name] = 0
-        output = cycle[cycle_name]
-      end
       output
     end
   end
@@ -921,29 +909,21 @@ module StandardTags
         [size="32px"] /></code></pre>
   }
   tag 'gravatar' do |tag|
-    page = tag.locals.page
-    name = (tag.attr['name'] || page.created_by.name)
+    name = tag.attr['name']
     rating = (tag.attr['rating'] || 'G')
-    size = (tag.attr['size'] || '32px')
-    user = User.find_by(name: name)
-    email = user ? user.email : nil
-    local_avatar_url = ActionController::Base.helpers.asset_path("admin/avatar_#{([size.to_i] * 2).join('x')}.png")
-    default_avatar_url = "#{request.protocol}#{request.host_with_port}#{local_avatar_url}"
-        
-    unless email.blank?
-      url = '//gravatar.com/avatar/'
-      url << "#{Digest::MD5.new.update(email)}?"
-      url << "rating=#{rating}"
-      url << "&size=#{size.to_i}"
-      url << "&default=#{default_avatar_url}" unless request.host_with_port == 'testhost.tld'
-      # Test the Gravatar url
-      require 'open-uri'
-      begin; open "http:#{url}", :proxy => true
-      rescue; local_avatar_url
-      else; url
-      end
-    else
+    size = (tag.attr['size'] || '32px').to_i
+    user = name ? User.find_by(name: name) : tag.locals.page.created_by
+    email = user&.email.to_s.strip.downcase
+    # The default picture comes in three sizes.
+    local_size = [32, 64, 96].find { |width| width >= size } || 96
+    local_avatar_url = ActionController::Base.helpers.asset_path("admin/avatar_#{local_size}x#{local_size}.png")
+
+    if email.blank?
       local_avatar_url
+    else
+      # Gravatar shows the default picture for an email it doesn't know.
+      default_avatar_url = "#{request.protocol}#{request.host_with_port}#{local_avatar_url}"
+      "//gravatar.com/avatar/#{Digest::MD5.hexdigest(email)}?rating=#{rating}&size=#{size}&default=#{CGI.escape(default_avatar_url)}"
     end
   end
 
@@ -1250,7 +1230,7 @@ module StandardTags
     hash = tag.locals.navigation = {}
     tag.expand
     raise TagError.new("`navigation' tag must include a `normal' tag") unless hash.has_key? :normal
-    ActiveSupport::Deprecation.warn("The 'urls' attribute of the r:navigation tag has been deprecated in favour of 'paths'. Please update your site.") if tag.attr['urls']
+    warn_of_deprecation("The 'urls' attribute of the r:navigation tag has been deprecated in favour of 'paths'. Please update your site.") if tag.attr['urls']
     result = []
     pairs = (tag.attr['paths']||tag.attr['urls']).to_s.split('|').map do |pair|
       parts = pair.split(':')
@@ -1291,7 +1271,7 @@ module StandardTags
   end
   tag "navigation:url" do |tag|
     hash = tag.locals.navigation
-    ActiveSupport::Deprecation.warn("The 'r:navigation:url' tag has been deprecated in favour of 'r:navigation:path'. Please update your site.")
+    warn_of_deprecation("The 'r:navigation:url' tag has been deprecated in favour of 'r:navigation:path'. Please update your site.")
     hash[:path]
   end
 
@@ -1374,7 +1354,7 @@ module StandardTags
     <pre><code><r:status [downcase='true'] /></code></pre>
   }
   tag 'status' do |tag|
-    status = tag.globals.page.status.name
+    status = tag.locals.page.status.name
     return status.downcase if tag.attr['downcase']
     status
   end
