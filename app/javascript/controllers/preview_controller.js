@@ -35,7 +35,11 @@ export default class extends Controller {
 
     const formData = new FormData(form)
     formData.delete("_method")
+    // The form's own token is only good for saving the page.
+    const token = document.querySelector('meta[name="csrf-token"]')?.content
+    if (token) formData.set("authenticity_token", token)
     for (const [name, value] of formData.entries()) {
+      if (typeof value !== "string") continue // a file
       const input = document.createElement("input")
       input.type = "hidden"
       input.name = name

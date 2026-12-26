@@ -64,6 +64,13 @@ en:
       *Usage:*
 
       <pre><code><r:breadcrumbs [separator=\"separator_string\"] [nolinks=\"true\"] [noself=\"true\"]/></code></pre>"
+    child_with_corresponding_slug: "Inside this tag all page related tags refer to the child of the current contextual page that has the same slug as the actual page. Renders nothing if there is no such published page.
+
+      This links pages in two parts of a site that have the same slugs. On /fruits/apples, this shows the title of /recipes/apples:
+
+      *Usage:*
+
+      <pre><code><r:find path=\"/recipes\"><r:child_with_corresponding_slug><r:title /></r:child_with_corresponding_slug></r:find></code></pre>"
     children-count: "Renders the total number of children."
     children-each-child: "Page attribute tags inside of this tag refer to the current child. This is occasionally
       useful if you are inside of another tag (like &lt;r:find&gt;) and need to refer back to the
@@ -270,6 +277,13 @@ en:
       *Usage:*
       
       <pre><code><r:if_content [part=\"part_name, other_part\"] [inherit=\"true\"] [find=\"any\"]>...</r:if_content></code></pre>"
+    if_descendant_or_self: "Renders the contained elements if the current contextual page is either the actual page or one of its descendants.
+
+      This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up if the child element is the current page or is below it.
+
+      *Usage:*
+
+      <pre><code><r:if_descendant_or_self>...</r:if_descendant_or_self></code></pre>"
     if_dev: "Renders the containing elements only if Radiant in is development mode.
 
       *Usage:*
@@ -563,6 +577,13 @@ The above example will produce the following:
       *Usage:*
       
       <pre><code><r:unless_content [part=\"part_name, other_part\"] [inherit=\"false\"] [find=\"any\"]>...</r:unless_content></code></pre>"
+    unless_descendant_or_self: "Renders the contained elements unless the current contextual page is either the actual page or one of its descendants.
+
+      This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up unless the child element is the current page or is below it.
+
+      *Usage:*
+
+      <pre><code><r:unless_descendant_or_self>...</r:unless_descendant_or_self></code></pre>"
     unless_dev: "The opposite of the @if_dev@ tag.
 
       *Usage:*

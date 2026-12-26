@@ -52,6 +52,10 @@ module Radiant::Taggable
     message = "Deprecated radius tag <r:#{tag_name}>"
     message << " will be removed or significantly changed in radiant #{options[:deadline]}." if options[:deadline]
     message << " Please use <r:#{options[:substitute]}> instead." if options[:substitute]
+    warn_of_deprecation(message)
+  end
+
+  def warn_of_deprecation(message)
     Rails.application.deprecators[:radiant]&.warn(message) || ActiveSupport::Deprecation.new.warn(message)
   end
 

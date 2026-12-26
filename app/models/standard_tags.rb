@@ -496,8 +496,8 @@ module StandardTags
   
   desc %{
     Cycles through the children of one aggregated page, inside
-    @<r:aggregate:each>@. Takes the @by@, @order@, @status@, @limit@ and @offset@
-    attributes of @<r:children:each>@. The list can't be paginated.
+    @<r:aggregate:each>@. Takes the same attributes as @<r:children:each>@,
+    including @paginated="true"@.
 
     *Usage:*
 
@@ -508,16 +508,7 @@ module StandardTags
     </r:aggregate></code></pre>
   }
   tag "aggregate:each:children:each" do |tag|
-    options = children_find_options(tag)
-    result = []
-    children = tag.locals.children
-    tag.locals.previous_headers = {}
-    apply_find_options(children, options).each do |item|
-      tag.locals.child = item
-      tag.locals.page = item
-      result << tag.expand
-    end
-    result.flatten.join('')
+    render_children_with_pagination(tag)
   end
   
   desc %{
@@ -760,7 +751,7 @@ module StandardTags
     cycle_name = tag.attr['name'] || 'cycle'
     if values
       if start
-        current_index = (cycle[cycle_name] ||= values.index(start))
+        current_index = (cycle[cycle_name] ||= values.index(start) || 0)
       else
         current_index = (cycle[cycle_name] ||=  0)
       end
@@ -769,12 +760,9 @@ module StandardTags
       values[current_index]
     else
       cycle[cycle_name] ||= (start.presence || 0).to_i
+      cycle[cycle_name] = 0 if tag.attr['reset'] == 'true'
       output = cycle[cycle_name]
       cycle[cycle_name] += 1
-      if tag.attr['reset'] == 'true'
-        cycle[cycle_name] = 0
-        output = cycle[cycle_name]
-      end
       output
     end
   end
@@ -970,6 +958,32 @@ module StandardTags
   end
 
   desc %{
+    Renders the contained elements if the current contextual page is either the actual page or one of its descendants.
+
+    This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up if the child element is the current page or is below it.
+
+    *Usage:*
+
+    <pre><code><r:if_descendant_or_self>...</r:if_descendant_or_self></code></pre>
+  }
+  tag "if_descendant_or_self" do |tag|
+    tag.expand if (tag.locals.page.ancestors + [tag.locals.page]).include?(tag.globals.page)
+  end
+
+  desc %{
+    Renders the contained elements unless the current contextual page is either the actual page or one of its descendants.
+
+    This is typically used inside another tag (like &lt;r:children:each&gt;) to add conditional mark-up unless the child element is the current page or is below it.
+
+    *Usage:*
+
+    <pre><code><r:unless_descendant_or_self>...</r:unless_descendant_or_self></code></pre>
+  }
+  tag "unless_descendant_or_self" do |tag|
+    tag.expand unless (tag.locals.page.ancestors + [tag.locals.page]).include?(tag.globals.page)
+  end
+
+  desc %{
     Renders the contained elements if the current contextual page is also the page
     being shown.
 
@@ -1033,29 +1047,21 @@ module StandardTags
         [size="32px"] /></code></pre>
   }
   tag 'gravatar' do |tag|
-    page = tag.locals.page
-    name = (tag.attr['name'] || page.created_by.name)
+    name = tag.attr['name']
     rating = (tag.attr['rating'] || 'G')
-    size = (tag.attr['size'] || '32px')
-    user = User.find_by(name: name)
-    email = user ? user.email : nil
-    local_avatar_url = ActionController::Base.helpers.asset_path("admin/avatar_#{([size.to_i] * 2).join('x')}.png")
-    default_avatar_url = "#{request.protocol}#{request.host_with_port}#{local_avatar_url}"
-        
-    unless email.blank?
-      url = '//gravatar.com/avatar/'
-      url << "#{Digest::MD5.new.update(email)}?"
-      url << "rating=#{rating}"
-      url << "&size=#{size.to_i}"
-      url << "&default=#{default_avatar_url}" unless request.host_with_port == 'testhost.tld'
-      # Test the Gravatar url
-      require 'open-uri'
-      begin; open "http:#{url}", :proxy => true
-      rescue; local_avatar_url
-      else; url
-      end
-    else
+    size = (tag.attr['size'] || '32px').to_i
+    user = name ? User.find_by(name: name) : tag.locals.page.created_by
+    email = user&.email.to_s.strip.downcase
+    # The default picture comes in three sizes.
+    local_size = [32, 64, 96].find { |width| width >= size } || 96
+    local_avatar_url = ActionController::Base.helpers.asset_path("admin/avatar_#{local_size}x#{local_size}.png")
+
+    if email.blank?
       local_avatar_url
+    else
+      # Gravatar shows the default picture for an email it doesn't know.
+      default_avatar_url = "#{request.protocol}#{request.host_with_port}#{local_avatar_url}"
+      "//gravatar.com/avatar/#{Digest::MD5.hexdigest(email)}?rating=#{rating}&size=#{size}&default=#{CGI.escape(default_avatar_url)}"
     end
   end
 
@@ -1227,6 +1233,23 @@ module StandardTags
   end
 
   desc %{
+    Inside this tag all page related tags refer to the child of the current contextual page that has the same slug as the actual page. Renders nothing if there is no such published page.
+
+    This links pages in two parts of a site that have the same slugs. On /fruits/apples, this shows the title of /recipes/apples:
+
+    *Usage:*
+
+    <pre><code><r:find path="/recipes"><r:child_with_corresponding_slug><r:title /></r:child_with_corresponding_slug></r:find></code></pre>
+  }
+  tag "child_with_corresponding_slug" do |tag|
+    child = tag.locals.page.children.find_by(slug: tag.globals.page.slug)
+    if child&.published? && !child.virtual?
+      tag.locals.page = child
+      tag.expand
+    end
+  end
+
+  desc %{
     Inside this tag all page related tags refer to the page found at the @path@
     attribute, or with the id given in the @id@ attribute. If @id@ is given, @path@
     is ignored. Renders nothing if no published page is found.
@@ -1383,7 +1406,7 @@ module StandardTags
     hash = tag.locals.navigation = {}
     tag.expand
     raise TagError.new("`navigation' tag must include a `normal' tag") unless hash.has_key? :normal
-    ActiveSupport::Deprecation.warn("The 'urls' attribute of the r:navigation tag has been deprecated in favour of 'paths'. Please update your site.") if tag.attr['urls']
+    warn_of_deprecation("The 'urls' attribute of the r:navigation tag has been deprecated in favour of 'paths'. Please update your site.") if tag.attr['urls']
     result = []
     pairs = (tag.attr['paths']||tag.attr['urls']).to_s.split('|').map do |pair|
       parts = pair.split(':')
@@ -1446,7 +1469,7 @@ module StandardTags
   end
   tag "navigation:url" do |tag|
     hash = tag.locals.navigation
-    ActiveSupport::Deprecation.warn("The 'r:navigation:url' tag has been deprecated in favour of 'r:navigation:path'. Please update your site.")
+    warn_of_deprecation("The 'r:navigation:url' tag has been deprecated in favour of 'r:navigation:path'. Please update your site.")
     hash[:path]
   end
 
@@ -1533,7 +1556,7 @@ module StandardTags
     <pre><code><r:status [downcase="true"] /></code></pre>
   }
   tag 'status' do |tag|
-    status = tag.globals.page.status.name
+    status = tag.locals.page.status.name
     return status.downcase if tag.attr['downcase']
     status
   end
@@ -1872,11 +1895,13 @@ module StandardTags
       page && !(FileNotFoundPage === page)
     end
 
-    # The page with this id, if it is published and not virtual: the pages
-    # Page.find_by_path would find on the live site.
+    # The page with this id, if it is one Page.find_by_path would find on the
+    # live site: published, and not virtual unless its type finds itself by
+    # its path anyway, as stylesheets do.
     def find_published_page_by_id(id)
       page = Page.find_by(id: id)
-      page if page && page.published? && !page.virtual?
+      return unless page&.published?
+      page if !page.virtual? || page.find_by_path(page.path) == page
     end
 
     # A single page id from an attribute, as an integer.
