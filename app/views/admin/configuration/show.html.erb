@@ -69,5 +69,14 @@
         </p>
       <% end %>
     <% end %>
+
+    <% config.admin do %>
+      <h4>Admin</h4>
+      <% Radiant.config.admin_settings.each do |admin_setting| %>
+        <p class="ruled">
+          <%= show_config admin_setting %>
+        </p>
+      <% end %>
+    <% end %>
   <% end %>
 </div>

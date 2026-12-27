@@ -224,11 +224,11 @@ module Radiant
       OpenStruct.new.tap do |configuration|
         configuration.show = RegionSet.new do |show|
           show.user.concat %w{preferences}
-          show.config.concat %w{site defaults users}
+          show.config.concat %w{site defaults users admin}
         end
         configuration.edit = RegionSet.new do |edit|
           edit.main.concat %w{edit_header edit_form}
-          edit.form.concat %w{edit_site edit_defaults edit_users}
+          edit.form.concat %w{edit_site edit_defaults edit_users edit_admin}
           edit.form_bottom.concat %w{edit_buttons}
         end
       end

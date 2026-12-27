@@ -46,6 +46,7 @@ module Radiant
     #
     # admin.title               :: the title of the admin system
     # admin.subtitle            :: the subtitle of the admin system
+    # admin.pagination.per_page :: how many items a page of an admin list shows
     # defaults.page.parts       :: a comma separated list of default page parts
     # defaults.page.status      :: a string representation of the default page status
     # defaults.page.filter      :: the default filter to use on new page parts
@@ -140,6 +141,19 @@ module Radiant
       
       def user_settings
         @user_settings ||= ['user.allow_password_reset?']
+      end
+
+      # The settings in the Admin section of the configuration page. An extension
+      # adds its own by key, in a to_prepare block so that they're still there
+      # when the code reloads in development:
+      #
+      #   config.to_prepare do
+      #     Radiant.config.admin_settings << 'my_extension.setting'
+      #   end
+      #
+      # The label is the translation of config.my_extension.setting.
+      def admin_settings
+        @admin_settings ||= %w{ admin.title admin.subtitle admin.pagination.per_page }
       end
       
       # A convenient drying method for specifying a prefix and options common to several settings.

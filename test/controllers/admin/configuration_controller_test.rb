@@ -29,6 +29,51 @@ class Admin::ConfigurationControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the Admin section has the admin's own settings" do
+    patch admin_configuration_path, params: {config: {"admin.title" => "Growers", "admin.subtitle" => "Our site", "admin.pagination.per_page" => "20"}}
+    follow_redirect!
+    assert_select "span#admin_title", "Growers"
+    assert_select "span#admin_subtitle", "Our site"
+    assert_select "span#admin_pagination_per_page", "20"
+    get edit_admin_configuration_path
+    assert_select "input[name='config[admin.title]'][value=Growers]"
+    assert_select "input[name='config[admin.subtitle]'][value='Our site']"
+    assert_select "input[name='config[admin.pagination.per_page]'][value='20']"
+    assert_select "title", /Growers - Our site/
+  end
+
+  test "an extension's setting is shown and edited in the Admin section" do
+    settings = Radiant.config.admin_settings.dup
+    Radiant.config.admin_settings << "sample.colour"
+    get edit_admin_configuration_path
+    assert_select "fieldset", text: /Admin/ do
+      assert_select "input[name='config[sample.colour]']"
+    end
+    patch admin_configuration_path, params: {config: {"sample.colour" => "green"}}
+    follow_redirect!
+    assert_select "span#sample_colour", "green"
+  ensure
+    Radiant.config.admin_settings.replace(settings)
+  end
+
+  test "blank titles leave Radiant's own" do
+    patch admin_configuration_path, params: {config: {"admin.title" => "", "admin.subtitle" => ""}}
+    get admin_configuration_path
+    assert_select "title", /Radiant CMS - Publishing for Small Teams/
+  end
+
+  test "items per page must be a number, 1 or more, or blank" do
+    {"0" => "this must be 1 or more", "-5" => "this must be 1 or more", "lots" => "this must be a number"}.each do |value, message|
+      patch admin_configuration_path, params: {config: {"admin.pagination.per_page" => value}}
+      assert_response :unprocessable_entity
+      assert_select "span.error-with-field span.error", message
+    end
+    patch admin_configuration_path, params: {config: {"admin.pagination.per_page" => ""}}
+    assert_redirected_to admin_configuration_path
+    get admin_layouts_path
+    assert_response :success
+  end
+
   test "edit denied for non-admin" do
     logout
     login_as :existing
