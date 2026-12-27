@@ -11,11 +11,11 @@ module ApplicationHelper
   end
   
   def title
-    config['admin.title'] || 'Radiant CMS'
+    config['admin.title'].presence || 'Radiant CMS'
   end
   
   def subtitle
-    config['admin.subtitle'] || 'Publishing for Small Teams'
+    config['admin.subtitle'].presence || 'Publishing for Small Teams'
   end
   
   def logged_in?
