@@ -17,9 +17,18 @@ export default class extends Controller {
 
   connect() {
     this.rebuildTabs()
+    this.ready = true
   }
 
+  disconnect() {
+    this.ready = false
+  }
+
+  // Stimulus also calls this for the parts there when the page loads, before
+  // connect. The first of those should show, not the last.
   pageTargetConnected() {
+    if (!this.ready) return
+
     this.rebuildTabs()
     // Select the last tab (newly added part)
     if (this.pageTargets.length > 0) {
