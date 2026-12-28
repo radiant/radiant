@@ -18,8 +18,8 @@ class SiteController < ApplicationController
     else
       url = url.to_s
     end
+    batch_page_status_refresh
     if @page = find_page(url)
-      batch_page_status_refresh if (url == "/" || url == "")
       process_page(@page)
       set_cache_control
       self.response_body = response.body
@@ -42,18 +42,13 @@ class SiteController < ApplicationController
   end
 
   private
+    # Publishes the scheduled pages that are due, before looking for the one
+    # asked for, as it may be one of them, or list them.
     def batch_page_status_refresh
-      @changed_pages = []
-      @pages = Page.where(status_id: Status[:scheduled].id).to_a
-      @pages.each do |page|
-        if page.published_at <= Time.now
-           page.status_id = Status[:published].id
-           page.save
-           @changed_pages << page.id
-        end
+      Page.where(status_id: Status[:scheduled].id, published_at: ..Time.now).each do |page|
+        page.status_id = Status[:published].id
+        page.save
       end
-
-      expires_in nil, :private=>true, "no-cache" => true if @changed_pages.length > 0
     end
 
     def set_cache_control
