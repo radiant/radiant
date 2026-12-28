@@ -45,6 +45,26 @@ class User < ActiveRecord::Base
     user&.authenticate(password) || nil
   end
 
+  # Whether a link to choose a new password can be emailed: an administrator
+  # has allowed it, and there's an address to put in the link.
+  def self.password_reset_allowed?
+    Radiant::Config["user.allow_password_reset?"] == true && password_reset_host.present?
+  end
+
+  # From the settings, never from the request, whose host anybody can make up
+  # to have the link sent out with their own address in it.
+  def self.password_reset_host
+    host = ActionMailer::Base.default_url_options[:host].presence || Radiant::Config["site.host"].to_s
+    host.strip.sub(%r{\A\w+://}, "").sub(%r{/.*\z}m, "")
+  end
+
+  # The users with this username or email, who can be sent a link.
+  def self.for_password_reset(login_or_email)
+    return none if login_or_email.blank?
+
+    where("login = :given OR email = :given", given: login_or_email.to_s.strip).where.not(email: [nil, ""])
+  end
+
   private
 
   def password_required?
