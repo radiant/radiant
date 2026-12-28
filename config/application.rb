@@ -32,6 +32,9 @@ module Radiant
     config.time_zone = "UTC"
     config.i18n.fallbacks = [:en]
 
+    # Kept out of the log: any parameter with one of these in its name.
+    config.filter_parameters += %i[passw secret token]
+
     # Autoload lib directory
     config.autoload_paths << Rails.root.join("lib")
     config.eager_load_paths << Rails.root.join("lib")

@@ -17,6 +17,17 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
     assert flash[:error].present?
   end
 
+  test "passwords stay out of the log" do
+    log = StringIO.new
+    logger = ActiveSupport::Logger.new(log)
+    Rails.logger.broadcast_to(logger)
+    post login_post_path, params: {username_or_email: "existing", password: "kowhai-tree"}
+    assert_includes log.string, "username_or_email"
+    assert_not_includes log.string, "kowhai-tree"
+  ensure
+    Rails.logger.stop_broadcasting_to(logger)
+  end
+
   test "login with email" do
     post login_post_path, params: {username_or_email: "existing@example.com", password: "password"}
     assert_redirected_to welcome_path

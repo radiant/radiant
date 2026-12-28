@@ -254,6 +254,16 @@ class StandardTagsTest < ActiveSupport::TestCase
     assert_includes result, "11"
   end
 
+  test "r:date and the old r:rfc1123_date give the date a feed needs" do
+    page = pages(:first)
+    page.update!(published_at: Time.utc(2027, 1, 5, 9, 30))
+    assert_equal "Tue, 05 Jan 2027 09:30:00 GMT", render_tag('<r:date format="rfc1123" />', page)
+    assert_equal "Tue, 05 Jan 2027 09:30:00 GMT", render_tag('<r:rfc1123_date />', page)
+    page.update!(published_at: nil, status_id: Status[:draft].id)
+    page.update_columns(created_at: Time.utc(2026, 12, 1))
+    assert_equal "Tue, 01 Dec 2026 00:00:00 GMT", render_tag('<r:date format="rfc1123" />', page)
+  end
+
   test "r:date with custom format" do
     page = prepare_page_for_render(:dated)
     result = render_tag('<r:date format="%Y-%m-%d" />', page)
