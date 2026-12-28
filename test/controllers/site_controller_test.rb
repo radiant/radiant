@@ -23,6 +23,29 @@ class SiteControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a scheduled page appears on its date, at its own address and in lists" do
+    page = Page.create!(title: "Later", slug: "later", breadcrumb: "Later", parent: pages(:home), status_id: Status[:published].id, published_at: 2.days.from_now)
+    pages(:first).part(:body).update!(content: '<r:find path="/"><r:children:each><r:slug />;</r:children:each></r:find>')
+    assert page.scheduled?
+    get "/later"
+    assert_response :not_found
+    get "/first"
+    assert_not_includes response.body, "later;"
+    assert page.reload.scheduled?
+
+    travel 3.days do
+      get "/first"
+      assert_includes response.body, "later;"
+    end
+    page.update_columns(status_id: Status[:scheduled].id)
+    travel 3.days do
+      get "/later"
+      assert_response :success
+      assert_match(/max-age=\d+/, response.headers["Cache-Control"])
+      assert page.reload.published?
+    end
+  end
+
   test "does not require login" do
     get root_path
     assert_response :success
