@@ -13,6 +13,7 @@ class Admin::WelcomeController < ApplicationController
       user = User.authenticate(@username_or_email, params[:password])
       if user
         self.current_user = user
+        params[:remember_me].present? ? remember_current_user : forget_current_user
       else
         announce_invalid_user
       end
@@ -28,6 +29,7 @@ class Admin::WelcomeController < ApplicationController
 
   def logout
     self.current_user = nil
+    forget_current_user
     reset_session
     announce_logged_out
     redirect_to login_url

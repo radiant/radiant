@@ -17,6 +17,9 @@ class User < ActiveRecord::Base
     format: { with: /\A\z|\A([^@\s]+)@((?:[-a-z0-9]+\.)+[a-z]{2,})\z/i }
   validates :password, length: { within: 5..72 }, if: :password_required?
 
+  # For the "remember me" cookie. Changing the password ends every one.
+  generates_token_for(:remember_me) { password_stamp }
+
   class << self
     def unprotected_attributes
       @unprotected_attributes ||= [:name, :email, :login, :password, :password_confirmation, :locale]
@@ -30,6 +33,12 @@ class User < ActiveRecord::Base
   def has_role?(role)
     respond_to?("#{role}?") && send("#{role}?")
   end
+
+  # How long "Remember me" keeps somebody signed in. 0 is not at all.
+  def self.remember_me_days = (Radiant::Config["user.remember_me_days"].presence || 14).to_i
+
+  # Part of the password's salt: it changes whenever the password does.
+  def password_stamp = password_salt&.last(10)
 
   def self.authenticate(login_or_email, password)
     user = where("login = ? OR email = ?", login_or_email, login_or_email).first

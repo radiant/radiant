@@ -18,6 +18,7 @@ class Admin::UsersController < Admin::ResourceController
     end
     model.update!(user_params.permit(:name, :email, :login, :password, :password_confirmation, :admin, :locale, :notes))
     response_for :update
+    keep_signed_in(model) if model == current_user
   end
 
   def ensure_deletable

@@ -12,10 +12,12 @@
       <label for="password"><%= t('password') %></label>
       <%= password_field_tag "password", '', :class => 'textbox password', :maxlength => 40, :size => 40 %>
     </p>
-    <p class="remember_me">
-      <%= check_box_tag :remember_me, 1, false, :class => 'checkbox' %>
-      <label class="checkbox" for="remember_me"><%= t('remember_me_in_this_browser') %></label>
-    </p>
+    <% if User.remember_me_days.positive? %>
+      <p class="remember_me">
+        <%= check_box_tag :remember_me, 1, false, :class => 'checkbox' %>
+        <label class="checkbox" for="remember_me"><%= t('remember_me_in_this_browser') %></label>
+      </p>
+    <% end %>
     <div class="buttons">
       <input class="button" type="submit" value="<%= t('login') %>" />
     </div>
