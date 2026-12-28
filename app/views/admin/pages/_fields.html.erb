@@ -26,7 +26,10 @@
     </div>
   <% end %>
   <% form.edit_page_parts do %>
-    <div id="tab_control" data-controller="tab-control">
+    <div id="tab_control" data-controller="tab-control"
+         data-tab-control-remove-label-value="<%= t('remove_tab') %>"
+         data-tab-control-remove-image-value="<%= image_path('admin/tab_close.png') %>"
+         data-tab-control-confirm-value="<%= t('text.pages.confirm_remove_tab', :name => '%{name}') %>">
       <div id="tabs" class="tabs" data-tab-control-target="tabs">
         <div id="tab_toolbar" data-tab-control-target="toolbar">
           <a href="#" title="<%= t('add_part') %>" data-action="page-editor#showAddPartPopup">

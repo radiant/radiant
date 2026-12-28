@@ -1,4 +1,4 @@
-<div class="page" id="page_<%= page_part.name.to_slug %>" data-caption="<%= h(page_part.name) %>" data-tab-control-target="page">
+<div class="page" id="page_<%= page_part.name.to_slug %>" data-caption="<%= page_part.name %>" <% if page_part.marked_for_destruction? %>style="display: none"<% else %>data-tab-control-target="page"<% end %>>
   <div class="part" id="part-<%= page_part.name.to_slug %>">
     <%= hidden_field_tag "page[parts_attributes][#{page_part_counter}][name]", page_part.name, :id => "part_#{page_part.name.to_slug}_name" %>
     <% unless page_part.new_record? %>

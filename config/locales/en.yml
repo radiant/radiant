@@ -196,6 +196,7 @@ en:
       move_not_allowed: "%{parent} can't have a page of this type below it."
       move_slug_taken: "%{parent} already has a page with the slug “%{slug}”. Change this page's slug first."
       drag_page: 'Drag page'
+      confirm_remove_tab: 'Remove the part “%{name}” and everything in it? It goes when you save the page.'
       reorder_failed: "That page can't be moved there."
     users: 
       remove_warning: 'Are you sure you want to <strong class="warning">permanently remove</strong> the following user?'

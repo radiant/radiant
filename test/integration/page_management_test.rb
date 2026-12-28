@@ -32,6 +32,25 @@ class PageManagementTest < ActionDispatch::IntegrationTest
     assert_select '#page_breadcrumb[value="Custom label"]'
   end
 
+  test "a part removed in the editor is deleted when the page is saved" do
+    page = pages(:first)
+    page.parts.create!(name: "sidebar", content: "Aside")
+    get edit_admin_page_path(page)
+    assert_select "#tab_control[data-tab-control-remove-label-value='Remove Tab'][data-tab-control-remove-image-value*='tab_close'][data-tab-control-confirm-value*='%{name}']"
+    assert_select "#pages > .page[data-tab-control-target=page]", 2
+
+    removed = { "0" => { id: page.part(:body).id, name: "body", content: "Kept" }, "1" => { id: page.part(:sidebar).id, name: "sidebar", content: "Aside", _destroy: "1" } }
+    put admin_page_path(page), params: { page: { title: "", parts_attributes: removed } }
+    assert_response :unprocessable_entity
+    assert_select "#pages > .page[data-tab-control-target=page]", 1
+    assert_select "#pages > .page:not([data-tab-control-target])[style='display: none'] .delete_input[value=true]", 1
+    assert page.reload.has_part?(:sidebar)
+
+    put admin_page_path(page), params: { page: { title: "First", parts_attributes: removed } }
+    assert_redirected_to admin_pages_path
+    assert_equal ["body"], page.reload.parts.map(&:name)
+  end
+
   test "edit existing page" do
     get edit_admin_page_path(pages(:first))
     assert_response :success
