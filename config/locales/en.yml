@@ -8,6 +8,7 @@ en:
         invalid: 'this does not match the expected format' #invalid_format
         not_a_number: 'this must be a number' # must be number
         not_a_page: "there must be a page at this address"
+        not_days: 'this must be a number of days from 0 to 365'
         not_permitted: 'this must be one of the permitted values'
         taken: 'this name is already in use' # name_in_use
         too_long: 'this must not be longer than %{count} characters' # character_limit
@@ -62,7 +63,12 @@ en:
       title: "site title"
       host: "site domain"
     user:
-      allow_password_reset?: "allow password reset"
+      allow_password_reset?: "allow password reset by email"
+      remember_me_days: "remember me lasts for"
+  config_notes:
+    user:
+      allow_password_reset?: "Puts a link on the login page for people who have forgotten their password. It needs the site domain above, and a server that can send email."
+      remember_me_days: "How long somebody who ticks “Remember me” on the login page stays logged in. Type 0 to turn this off and take the box away."
   content: 'Content'
   content_type: 'Content‑Type'
   creating_status: 'Creating %{model}…'
@@ -140,6 +146,21 @@ en:
     saved: "Your page has been saved below."  
   password: 'Password' 
   password_confirmation: 'Confirm New Password'
+  password_reset:
+    changed: 'Your password has been changed. Please log in with it.'
+    choose: 'Choose a New Password'
+    email_greeting: 'Hello %{name},'
+    email_ignore: "If you didn't ask for this, you can ignore this email. Your password stays as it is."
+    email_instructions: 'Somebody asked to change your password. To choose a new one, open this link within 15 minutes:'
+    email_username: 'Your username is %{username}.'
+    expired: 'That link has expired or been used. You can ask for another here.'
+    forgotten: 'Forgotten your password?'
+    instructions: "We'll email you a link to choose a new one."
+    refused: 'Type the same new password in both boxes. It needs at least 5 characters.'
+    send: 'Email Me a Link'
+    sent: "If there's a user with that username or email address, a link is on its way. It works for 15 minutes."
+    subject: '%{site}: choose a new password'
+    too_many: 'Too many tries. Please wait a few minutes.'
   personal: 'Personal'
   personal_preferences: 'Personal Preferences'
   please_login: 'Please Login'
@@ -225,6 +246,7 @@ en:
     seconds: "seconds"
     minutes: "minutes"
     hours: "hours"
+    days: "days"
     days: "days"
     weeks: "weeks"
     months: "months"

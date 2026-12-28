@@ -55,6 +55,8 @@ module Radiant
     # dev.host                  :: the hostname where draft pages are viewable
     # local.timezone            :: the timezone name (`rake -D time` for full list)
     #                              used to correct displayed times
+    # user.remember_me_days     :: how many days "Remember me" keeps a user signed in: 14
+    #                              unless set, and 0 takes it off the login page
     # page.edit.published_date? :: when true, shows the datetime selector
     #                              for published date on the page edit screen
     #
@@ -139,7 +141,7 @@ module Radiant
       end
       
       def user_settings
-        @user_settings ||= ['user.allow_password_reset?']
+        @user_settings ||= ['user.allow_password_reset?', 'user.remember_me_days']
       end
       
       # A convenient drying method for specifying a prefix and options common to several settings.

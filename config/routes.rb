@@ -16,6 +16,7 @@ Rails.application.routes.draw do
     resources :users do
       member { get :remove }
     end
+    resource :password_reset, only: [:new, :create, :edit, :update]
     resource :preferences, only: [:show, :edit, :update]
     resource :configuration, controller: "configuration", only: [:show, :edit, :update]
     resources :extensions, only: :index
