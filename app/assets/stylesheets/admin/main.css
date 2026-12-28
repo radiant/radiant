@@ -530,12 +530,6 @@ body.single_form #content #single_form span.forgot_password {
 }
 body.single_form #content #single_form span.forgot_password a { color: #0066cc; }
 body.single_form #content #single_form .buttons { margin: 1.75em 0 1em; }
-body.single_form #content p.version {
-  color: #666;
-  font-size: 80%;
-  padding-top: 10px;
-  margin-top: 0;
-}
 
 body.edit_user #avatar, body.edit_personal_preferences #avatar {
   left: 26em;
