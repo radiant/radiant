@@ -957,7 +957,7 @@ module StandardTags
     end
     case format
     when 'rfc1123'
-      CGI.rfc1123_date(date.to_time)
+      date.to_time.httpdate
     else
       @i18n_date_format_keys ||= (I18n.config.backend.send(:translations)[I18n.locale][:date][:formats].keys rescue [])
     format = @i18n_date_format_keys.include?(format.to_sym) ? format.to_sym : format
