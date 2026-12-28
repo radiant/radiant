@@ -143,7 +143,6 @@ en:
   personal: 'Personal'
   personal_preferences: 'Personal Preferences'
   please_login: 'Please Login'
-  powered_by: 'Powered by'
   preferences: 'Preferences' 
   preferences_controller:
     error_updating: 'There was an error updating your preferences.'      

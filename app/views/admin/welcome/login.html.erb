@@ -1,4 +1,5 @@
 <% body_classes << "single_form" %>
+<% @page_title = [t('please_login'), Radiant::Config['site.title'].presence].compact.join(' - ') %>
 
 <div id="single_form">
   <h1><%= t('please_login') %></h1>
@@ -21,10 +22,3 @@
     </div>
   <% end %>
 </div>
-
-<p class="version">
-  <%= t('powered_by') %>
-  <a href="http://radiantcms.org">Radiant CMS</a>
-  <%= t('version') %>
-  <%= Radiant.loaded_via_gem? ? "#{Radiant::Version} (gem)." : "#{Radiant::Version}." %>
-</p>
