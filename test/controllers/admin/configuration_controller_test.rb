@@ -10,6 +10,28 @@ class Admin::ConfigurationControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "remember me is 14 days unless set, with a note about 0" do
+    get edit_admin_configuration_path
+    assert_select "input[name='config[user.remember_me_days]'][value='14']"
+    assert_select ".note", /Type 0 to turn this off/
+    get admin_configuration_path
+    assert_select "#user_remember_me_days", "14"
+
+    ["0", "365", "30"].each do |days|
+      patch admin_configuration_path, params: {config: {"user.remember_me_days" => days}}
+      assert_redirected_to admin_configuration_path
+      assert_equal days.to_i, User.remember_me_days
+    end
+    ["366", "-1", "2.5", "a week"].each do |days|
+      patch admin_configuration_path, params: {config: {"user.remember_me_days" => days}}
+      assert_response :unprocessable_entity
+      assert_select ".error", /number of days from 0 to 365/
+    end
+    assert_equal 30, User.remember_me_days
+    patch admin_configuration_path, params: {config: {"user.remember_me_days" => ""}}
+    assert_equal 14, User.remember_me_days
+  end
+
   test "show requires login" do
     assert_requires_login admin_configuration_path
   end

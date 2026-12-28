@@ -20,6 +20,7 @@ class Admin::PreferencesController < ApplicationController
   def update
     if valid_params?
       if @user.update(params[:user].permit(*User.unprotected_attributes))
+        keep_signed_in(@user)
         redirect_to admin_configuration_path
       else
         flash[:error] = t('preferences_controller.error_updating')

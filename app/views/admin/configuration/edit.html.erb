@@ -38,6 +38,9 @@
             <% Radiant.config.user_settings.each do |user_setting| %>
               <p>
                 <%= edit_config user_setting %>
+                <% if (note = t("config_notes.#{user_setting}", :default => "")).present? %>
+                  <span class="note" style="display: block"><%= note %></span>
+                <% end %>
               </p>
             <% end %>
           </fieldset>

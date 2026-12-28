@@ -73,6 +73,7 @@ module Admin::ConfigurationHelper
   
   def config_display_value(setting)
     return Page.child_order if setting.key == "defaults.page.child_order"
+    return User.remember_me_days if setting.key == "user.remember_me_days" && setting.value.blank?
 
     setting.value
   end

@@ -48,6 +48,8 @@ module Authentication
     end
   end
 
+  REMEMBER_ME = :radiant_remember_me
+
   private
 
   def current_user
@@ -57,6 +59,7 @@ module Authentication
   def current_user=(user)
     @current_user = user
     session[:user_id] = user&.id
+    session[:password_stamp] = user&.password_stamp
   end
 
   def logged_in?
@@ -73,12 +76,48 @@ module Authentication
     end
   end
 
-  def find_current_user
-    login_from_session || login_from_http
+  # Keeps the user signed in on this browser after it's closed, for as long as
+  # the user.remember_me_days setting says.
+  def remember_current_user
+    return forget_current_user unless User.remember_me_days.positive?
+
+    cookies.encrypted[REMEMBER_ME] = {
+      value: [current_user.generate_token_for(:remember_me), Time.current.to_i],
+      expires: User.remember_me_days.days,
+      httponly: true, same_site: :lax, secure: request.ssl?
+    }
   end
 
+  def forget_current_user
+    cookies.delete(REMEMBER_ME)
+  end
+
+  def find_current_user
+    login_from_session || login_from_cookie || login_from_http
+  end
+
+  # Leaves the session alone, as the site's own pages come this way too, and
+  # those can be kept by a cache.
+  def login_from_cookie
+    token, since = cookies.encrypted[REMEMBER_ME]
+    # By the setting as it is now, in case it was made shorter, or 0.
+    return unless token && since.to_i > User.remember_me_days.days.ago.to_i
+
+    User.find_by_token_for(:remember_me, token)
+  end
+
+  # Only while the password is the one it was when they signed in, so that
+  # changing it signs everybody else out.
   def login_from_session
-    User.find_by(id: session[:user_id])
+    user = User.find_by(id: session[:user_id]) if session[:user_id]
+    user if user && user.password_stamp == session[:password_stamp]
+  end
+
+  # For somebody who has changed their own password: on this browser they stay
+  # signed in, and remembered if they were.
+  def keep_signed_in(user)
+    self.current_user = user
+    remember_current_user if cookies[REMEMBER_ME].present?
   end
 
   def login_from_http
