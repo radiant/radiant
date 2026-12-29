@@ -72,6 +72,18 @@ class TagFaultsTest < ActiveSupport::TestCase
     assert_equal "a b", render_tag('<r:cycle values="a, b" start="c" /> <r:cycle values="a, b" start="c" />')
   end
 
+  # r:children
+
+  test "r:children quotes or qualifies virtual, a reserved word in MySQL" do
+    queries = []
+    ActiveSupport::Notifications.subscribed(->(*, sql) { queries << sql[:sql] }, "sql.active_record") do
+      render_tag('<r:children:each><r:title /></r:children:each><r:children:each status="all"><r:title /></r:children:each>')
+    end
+    listing = queries.grep(/\bvirtual\b.*ORDER BY/)
+    assert_operator listing.size, :>=, 2
+    assert_empty listing.grep(/(?<![.\w"`])virtual\b/)
+  end
+
   # r:meta
 
   test "r:meta leaves out fields the page doesn't have" do
