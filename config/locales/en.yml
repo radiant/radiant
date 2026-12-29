@@ -241,4 +241,5 @@ en:
   welcome_controller:
     invalid_user: 'Invalid username, e-mail address, or password.' 
     logged_out: 'You are now logged out.'  
+    too_many_tries: 'Too many attempts to log in. Please wait three minutes, then try again.'
   'yes': 'Yes'

@@ -3,6 +3,10 @@ class Admin::WelcomeController < ApplicationController
   before_action :never_cache
   skip_before_action :verify_authenticity_token
 
+  # Slows down guessing passwords. Counted by address, not by user, so that
+  # nobody can keep somebody else out by getting their password wrong.
+  rate_limit to: 10, within: 3.minutes, only: :login, if: -> { request.post? }, with: :too_many_tries
+
   def index
     redirect_to admin_pages_url
   end
@@ -41,6 +45,12 @@ class Admin::WelcomeController < ApplicationController
 
     def announce_logged_out
       flash[:notice] = t('welcome_controller.logged_out')
+    end
+
+    def too_many_tries
+      @username_or_email = params[:username_or_email]
+      flash.now[:error] = t('welcome_controller.too_many_tries')
+      render :login, status: :too_many_requests
     end
 
     def announce_invalid_user
