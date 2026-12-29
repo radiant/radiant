@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_000000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -40,8 +40,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_000000) do
   end
 
   create_table "config", force: :cascade do |t|
-    t.string "key", limit: 40, default: "", null: false
-    t.string "value", default: ""
+    t.string "key", limit: 100, default: "", null: false
+    t.text "value"
     t.index ["key"], name: "key", unique: true
   end
 
@@ -80,7 +80,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_000000) do
   create_table "pages", force: :cascade do |t|
     t.text "allowed_children_cache"
     t.string "breadcrumb", limit: 160
-    t.string "class_name", limit: 25
+    t.string "class_name", limit: 100
     t.datetime "created_at"
     t.integer "created_by_id"
     t.integer "layout_id"

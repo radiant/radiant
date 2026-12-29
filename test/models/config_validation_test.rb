@@ -50,4 +50,19 @@ class ConfigValidationTest < ActiveSupport::TestCase
     Radiant::Config["test.anything"] = "whatever"
     assert_equal "whatever", Radiant::Config["test.anything"]
   end
+
+  # SQLite stores text that's too long for its column, so check the columns.
+  test "there's room for long names and values" do
+    assert_equal 100, Radiant::Config.columns_hash["key"].limit
+    assert_equal :text, Radiant::Config.columns_hash["value"].type
+    key, value = "test.#{'long_' * 19}", "Some words. " * 50
+    Radiant::Config[key] = value
+    assert_equal value, Radiant::Config[key]
+  end
+
+  test "a setting that hasn't been given a value is blank, not nil" do
+    assert_equal "", Radiant::Config.new(key: "test.new").value
+    Radiant::Config.create!(key: "test.new")
+    assert_equal "", Radiant::Config["test.new"]
+  end
 end
