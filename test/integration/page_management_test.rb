@@ -75,6 +75,24 @@ class PageManagementTest < ActionDispatch::IntegrationTest
     assert_select 'input[name="page[published_at]"][value="January  1, 2006"]'
   end
 
+  test "words saved over someone else's are refused, and shown again" do
+    page, part = pages(:first), page_parts(:first_body)
+    page.save! # so that nothing worked out on a first save is left to change
+    save = ->(version, words) do
+      patch admin_page_path(page), params: { page: { lock_version: version, parts_attributes: { "0" => { id: part.id, name: "body", content: words } } } }
+    end
+    get edit_admin_page_path(page)
+    opened = css_select("input[name='page[lock_version]']").first["value"]
+    2.times { |n| save.(page.reload.lock_version, "Theirs #{n}") }
+    assert_response :see_other
+
+    save.(opened, "Mine")
+    assert_response :conflict
+    assert_equal "Theirs 1", part.reload.content
+    assert_select "#error", /modified since it was last loaded/
+    assert_select "textarea", text: /Mine/
+  end
+
   test "delete page" do
     page = Page.create!(title: "Removable", slug: "removable", breadcrumb: "Removable", status_id: 1, parent: pages(:home))
     assert_difference "Page.count", -1 do

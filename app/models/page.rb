@@ -8,6 +8,7 @@ class Page < ActiveRecord::Base
 
   # Callbacks
   before_save :update_virtual, :update_status, :set_allowed_children_cache
+  before_update :count_parts_and_fields_as_changes
 
   # Associations
   # Children are kept in their manual order. This also decides which child
@@ -375,6 +376,15 @@ class Page < ActiveRecord::Base
         self.virtual = virtual?
       end
       true
+    end
+
+    # A page's words are kept in its parts and fields, so saving only those
+    # leaves its own row alone. Marking the lock version as changed has the
+    # row saved as well, which raises lock_version, so that a save from a form
+    # opened earlier is refused, and brings updated_at up to date.
+    def count_parts_and_fields_as_changes
+      changed = [:parts, :fields].any? { |name| association(name).target.any?(&:changed_for_autosave?) }
+      lock_version_will_change! if changed
     end
 
     def clean_path(path)
