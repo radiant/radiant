@@ -27,4 +27,13 @@ class Admin::ReferencesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "There is no filter on the current page part."
   end
+
+  # The popup is added at the end of the page, outside the form's controller.
+  # Without its own, Close Help is a link that loads the page again.
+  test "the popups' Close Help link is within a reference controller" do
+    [{ type: "tags", class_name: "Page" }, { type: "filters", filter_name: "Notes" }].each do |params|
+      get admin_reference_path(params), xhr: true
+      assert_select ".popup[data-controller=reference] a[data-action='reference#closePopup']", 1, params[:type]
+    end
+  end
 end
